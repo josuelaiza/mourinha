@@ -392,6 +392,29 @@
             background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px; padding: 14px;
         }
         dialog#janelaPrecos::backdrop { background: rgba(0, 0, 0, 0.6); }
+        /* Gráfico de cotação de uma ação ou FII */
+        dialog#janelaCotacao {
+            margin: auto; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 48px);
+            background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px; padding: 14px;
+            --serie-max: #3987e5; --serie-min: #d95f02;
+        }
+        dialog#janelaCotacao::backdrop { background: rgba(0, 0, 0, 0.6); }
+        .periodos { display: flex; gap: 6px; margin-bottom: 10px; }
+        .periodos button {
+            flex: 1; padding: 6px 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 0.8rem;
+            background: var(--cartao-2); border: 1px solid var(--borda); color: var(--texto-2);
+        }
+        .periodos button[aria-pressed="true"] { background: var(--destaque); border-color: var(--destaque); color: #fff; font-weight: 600; }
+        .periodos button:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+        .resumo-cotacao { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+        .resumo-cotacao .kpi { background: var(--cartao-2); }
+        .grafico .rotulo-extremo { font-size: 10px; fill: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; }
+        .tabela .ticker .botao-grafico {
+            display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; padding: 0; vertical-align: middle;
+            border-radius: 5px; border: 1px solid var(--borda); background: var(--cartao-2); color: var(--texto-2); cursor: pointer;
+        }
+        .tabela .ticker .botao-grafico:hover { color: var(--texto); border-color: var(--texto-3); }
+        .tabela .ticker .botao-grafico:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
         dialog#janelaToken, dialog#janelaBrapi, dialog#janelaFicticio, dialog#janelaSimAp {
             margin: auto; width: min(480px, calc(100vw - 24px)); max-height: calc(100vh - 48px);
             background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px; padding: 14px;
@@ -1019,7 +1042,7 @@
                 <div class="cabecalho">
                     <h2 id="tituloBrapi">Configurar cotações</h2>
                 </div>
-                <p class="texto-janela">As cotações das ações vêm da brapi.dev. A conta grátis basta: 15 mil consultas por mês, e cada abertura da página gasta uma por ação.</p>
+                <p class="texto-janela">As cotações das ações vêm da brapi.dev. A conta grátis basta: 1.000 consultas por mês, e cada abertura da página gasta uma por ação ou FII.</p>
                 <ol class="passos">
                     <li>Crie uma conta grátis em <strong>brapi.dev</strong>.</li>
                     <li>No painel da conta, copie o seu token.</li>
@@ -1064,6 +1087,33 @@
             </form>
         </dialog>
 
+        <!-- Gráfico de cotação de uma ação ou FII (janela) -->
+        <dialog id="janelaCotacao" aria-labelledby="tituloCotacao">
+            <div class="cabecalho">
+                <h2 id="tituloCotacao"></h2>
+                <button type="button" class="botao secundario" id="fecharCotacao">Fechar</button>
+            </div>
+            <div class="periodos" role="group" aria-label="Período">
+                <button type="button" data-periodo="dia" aria-pressed="false">Dia</button>
+                <button type="button" data-periodo="semana" aria-pressed="false">Semana</button>
+                <button type="button" data-periodo="mes" aria-pressed="false">Mês</button>
+                <button type="button" data-periodo="ano" aria-pressed="false">Ano</button>
+            </div>
+            <div class="resumo-cotacao">
+                <div class="kpi"><div class="rotulo"><span class="chave-serie" style="background: var(--serie-min)"></span>Mínima</div><div class="valor" id="cotMinima">—</div><div class="detalhe" id="cotMinimaData"></div></div>
+                <div class="kpi"><div class="rotulo"><span class="chave-serie" style="background: var(--serie-max)"></span>Máxima</div><div class="valor" id="cotMaxima">—</div><div class="detalhe" id="cotMaximaData"></div></div>
+                <div class="kpi"><div class="rotulo">Variação</div><div class="valor" id="cotVariacao">—</div><div class="detalhe" id="cotAtual"></div></div>
+            </div>
+            <div id="blocoGraficoCot">
+                <ul class="legenda" id="legendaCot"></ul>
+                <div class="grafico" id="graficoCot">
+                    <svg id="svgCot" tabindex="0" role="img"></svg>
+                    <div class="dica" id="dicaCot" hidden></div>
+                </div>
+            </div>
+            <p class="texto-janela" id="notaCot"></p>
+        </dialog>
+
         <!-- Preços de referência (janela) -->
         <dialog id="janelaPrecos" aria-labelledby="tituloPrecos">
             <div class="cabecalho">
@@ -1083,8 +1133,8 @@
 // juntar o index.html novo com o módulo antigo do cache e travar em "Carregando…"
 import { simular, simularFii, fiiPorAno, hojeLocal, aporteParaMeta, primeiraData, deflator, mediasMensais, tickerCotacao, carteiraAcoes,
     analiseRebalanceamento, sugerirRebalanceamento, passosRebalanceamento, caixaRebalanceamento, comprasComAporte,
-    resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, fiisPorTicker, precoMedioFii, somarFiis } from './calculo.js?v=17';
-import * as cripto from './cripto.js?v=17';
+    resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo } from './calculo.js?v=18';
+import * as cripto from './cripto.js?v=18';
 
 const $ = id => document.getElementById(id);
 const CHAVE_APORTE = 'ipca2050.aporteMensal';
@@ -1114,6 +1164,7 @@ let config = null, keys = null, dados = null, precos = null;
 let chavePrivada = null, aportes = [], aportesFii = [], aportesAcoes = [], proventosAcoes = [], ultimoResultado = null;
 // ações: cotações da última busca (por ticker sem o F) e estado da busca
 let cotacoes = {}, horaCotacao = null;
+let historicos = {}; // por ticker da cotação: { atual, pontos (3 meses de pregões), dia, ano }
 let ultimoPanorama = null; // o que o Hoje do Panorama precisa do IPCA+ e do FII
 let fiiSelecionado = null; // FII cujos detalhes aparecem na aba FII
 let ultimosFiis = []; // a tabela de FIIs é redesenhada quando chega a cotação
@@ -1308,6 +1359,8 @@ $('botaoEsquecer').addEventListener('click', async () => {
     aportesAcoes = [];
     proventosAcoes = [];
     cotacoes = {};
+    historicos = {};
+    if ($('janelaCotacao').open) $('janelaCotacao').close();
     modoTeste = null;
     simAp = null;
     $('modoTeste').hidden = true;
@@ -1719,14 +1772,23 @@ async function tokenBrapiGuardado() {
 
 // O plano grátis da brapi aceita UMA consulta por vez (x-brapi-concurrency-limit: 1):
 // as ações são buscadas em fila, e uma consulta barrada (429) espera e tenta de novo.
+// A mesma consulta traz 3 meses de pregões (o máximo do plano grátis), para o
+// gráfico de cotação. Se a brapi recusar o histórico, a página volta à consulta
+// simples e não pede mais histórico até ser aberta de novo.
+let historicoRecusado = false;
 async function cotacaoDe(ticker, token, tentativa = 1) {
-    const resposta = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}`, {
+    const comHistorico = !historicoRecusado;
+    const resposta = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}${comHistorico ? '?range=3mo&interval=1d' : ''}`, {
         headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
     });
     if (resposta.status === 429 && tentativa < 3) {
         const espera = Math.min(5, Number(resposta.headers.get('Retry-After')) || 1) * 1000;
         await new Promise(r => setTimeout(r, espera));
         return cotacaoDe(ticker, token, tentativa + 1);
+    }
+    if (!resposta.ok && comHistorico && ![401, 429].includes(resposta.status)) {
+        historicoRecusado = true;
+        return cotacaoDe(ticker, token);
     }
     if (!resposta.ok) { const e = new Error(`HTTP ${resposta.status}`); e.status = resposta.status; throw e; }
     const q = ((await resposta.json()).results || [])[0];
@@ -1749,17 +1811,19 @@ async function buscarCotacoes() {
         try { respostas.push({ status: 'fulfilled', value: await cotacaoDe(t, token) }); }
         catch (motivo) { respostas.push({ status: 'rejected', reason: motivo }); }
     }
-    const novas = {}, horas = [];
+    const novas = {}, horas = [], novosHistoricos = {};
     let recusado = false;
     respostas.forEach((r, i) => {
         if (r.status === 'fulfilled') {
             novas[tickers[i]] = r.value.regularMarketPrice;
+            novosHistoricos[tickers[i]] = montarHistorico(r.value);
             if (r.value.regularMarketTime) horas.push(new Date(r.value.regularMarketTime));
         } else if ([401, 403].includes(r.reason && r.reason.status)) {
             recusado = true;
         }
     });
     cotacoes = novas;
+    historicos = novosHistoricos;
     horas.sort((a, b) => a - b);
     horaCotacao = horas.find(h => !isNaN(h)) || null; // a mais antiga: vale para todas
     const faltam = tickersAcoes.filter(t => typeof novas[t] !== 'number').length;
@@ -1775,6 +1839,260 @@ function variacaoEl(lucro, pctLucro) {
     el.textContent = `${lucro >= 0 ? '▲ +' : '▼ −'}${brl.format(Math.abs(lucro))} (${lucro >= 0 ? '+' : '−'}${pct(Math.abs(pctLucro))})`;
     return el;
 }
+
+// ------------------------------------------------------------------ //
+// Gráfico de cotação: Dia e Ano com os números que a cotação já traz; Semana e
+// Mês com o gráfico das máximas e mínimas de cada pregão (3 meses de histórico).
+// ------------------------------------------------------------------ //
+function montarHistorico(q) {
+    const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+    const pontos = (q.historicalDataPrice || [])
+        .filter(x => num(x.date) !== null && [x.high, x.low, x.close].every(v => num(v) !== null && v > 0))
+        .map(x => ({ t: x.date * 1000, maxima: x.high, minima: x.low, fechamento: x.close }))
+        .sort((a, b) => a.t - b.t);
+    return {
+        atual: q.regularMarketPrice,
+        pontos,
+        dia: { minima: num(q.regularMarketDayLow), maxima: num(q.regularMarketDayHigh), anterior: num(q.regularMarketPreviousClose) },
+        ano: { minima: num(q.fiftyTwoWeekLow), maxima: num(q.fiftyTwoWeekHigh) },
+    };
+}
+
+const ICONE_GRAFICO = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 17l5-6 4 4 8-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+
+// Ícone ao lado do código nas tabelas; só aparece quando a cotação chegou
+function botaoGrafico(chave, nome) {
+    if (!historicos[chave]) return [];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'botao-grafico';
+    b.innerHTML = ICONE_GRAFICO;
+    b.setAttribute('aria-label', `Ver gráfico da cotação de ${nome}`);
+    b.title = 'Ver gráfico da cotação';
+    b.addEventListener('click', e => {
+        e.stopPropagation(); // na tabela de FIIs, tocar na linha escolhe o FII
+        abrirCotacao(chave, nome, b);
+    });
+    return [b];
+}
+
+let cotacaoAberta = null; // { chave, nome, periodo, origem }
+const dataPregao = t => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+
+function abrirCotacao(chave, nome, origem) {
+    cotacaoAberta = { chave, nome, periodo: 'mes', origem };
+    $('tituloCotacao').textContent = `Cotação de ${nome}`;
+    $('janelaCotacao').showModal();
+    mostrarCotacao();
+}
+$('fecharCotacao').addEventListener('click', () => $('janelaCotacao').close());
+$('janelaCotacao').addEventListener('click', e => { if (e.target === $('janelaCotacao')) $('janelaCotacao').close(); });
+$('janelaCotacao').addEventListener('close', () => {
+    const origem = cotacaoAberta && cotacaoAberta.origem;
+    cotacaoAberta = null;
+    estadoCot = null;
+    if (origem && origem.isConnected) origem.focus();
+});
+for (const b of document.querySelectorAll('#janelaCotacao [data-periodo]')) {
+    b.addEventListener('click', () => {
+        if (!cotacaoAberta) return;
+        cotacaoAberta.periodo = b.dataset.periodo;
+        mostrarCotacao();
+    });
+}
+
+function mostrarCotacao() {
+    const a = cotacaoAberta, h = a && historicos[a.chave];
+    if (!h) return;
+    for (const b of document.querySelectorAll('#janelaCotacao [data-periodo]')) b.setAttribute('aria-pressed', String(b.dataset.periodo === a.periodo));
+    const valor = v => (v === null ? '—' : brl.format(v));
+    const variacao = v => {
+        const e = document.createElement('span');
+        if (v === null) { e.textContent = '—'; return e; }
+        e.className = 'variacao ' + (v >= 0 ? 'ganho' : 'perda');
+        e.textContent = `${v >= 0 ? '+' : '−'}${pct(Math.abs(v))}`;
+        return e;
+    };
+    $('cotAtual').textContent = `Atual: ${brl.format(h.atual)}`;
+    let resumo = null, nota;
+    if (a.periodo === 'dia') {
+        $('cotMinima').textContent = valor(h.dia.minima);
+        $('cotMaxima').textContent = valor(h.dia.maxima);
+        $('cotMinimaData').textContent = $('cotMaximaData').textContent = 'no último pregão';
+        $('cotVariacao').replaceChildren(variacao(h.dia.anterior ? h.atual / h.dia.anterior - 1 : null));
+        nota = 'Dia: a menor e a maior cotação negociadas no último pregão. A variação compara a cotação atual com o fechamento do pregão anterior. O gráfico ao longo do dia só existe nos planos pagos da brapi.dev.';
+    } else if (a.periodo === 'ano') {
+        $('cotMinima').textContent = valor(h.ano.minima);
+        $('cotMaxima').textContent = valor(h.ano.maxima);
+        $('cotMinimaData').textContent = $('cotMaximaData').textContent = 'em 52 semanas';
+        $('cotVariacao').replaceChildren(variacao(null));
+        nota = 'Ano: a menor e a maior cotação negociadas nas últimas 52 semanas, como a brapi.dev informa. O plano grátis traz só 3 meses de histórico, então o ano fica sem gráfico e sem variação.';
+    } else {
+        const fim = h.pontos.length ? h.pontos.at(-1).t : Date.now();
+        const inicio = a.periodo === 'semana' ? fim - 7 * 86400000 : (() => { const d = new Date(fim); d.setMonth(d.getMonth() - 1); return d.getTime(); })();
+        resumo = resumoPeriodo(h.pontos, inicio, h.atual);
+        $('cotMinima').textContent = resumo ? brl.format(resumo.minima.valor) : '—';
+        $('cotMaxima').textContent = resumo ? brl.format(resumo.maxima.valor) : '—';
+        $('cotMinimaData').textContent = resumo ? `em ${dataPregao(resumo.minima.t)}` : '';
+        $('cotMaximaData').textContent = resumo ? `em ${dataPregao(resumo.maxima.t)}` : '';
+        $('cotVariacao').replaceChildren(variacao(resumo ? resumo.variacao : null));
+        nota = !resumo
+            ? (historicoRecusado ? 'A brapi.dev não liberou o histórico para este token: sem gráfico de semana e mês.' : 'Sem histórico desta cotação.')
+            : `${a.periodo === 'semana' ? 'Semana: os últimos 7 dias' : 'Mês: o último mês'}. Mínima e máxima: a menor e a maior cotação negociadas no período (a mínima e a máxima de cada pregão, não a abertura nem o fechamento). A variação compara a cotação atual com o fechamento de ${dataPregao(resumo.base.t)}.`;
+    }
+    $('notaCot').textContent = nota;
+    $('blocoGraficoCot').hidden = !resumo;
+    if (resumo) desenharCotacao(resumo, a.nome, a.periodo === 'semana' ? 'na semana' : 'no mês');
+    else estadoCot = null;
+}
+
+let estadoCot = null;
+const SERIES_COT = [
+    { chave: 'maxima', nome: 'Máxima do dia', cor: 'var(--serie-max)' },
+    { chave: 'minima', nome: 'Mínima do dia', cor: 'var(--serie-min)' },
+];
+
+function desenharCotacao(resumo, nome, quando) {
+    const svg = $('svgCot');
+    const largura = Math.max(260, $('graficoCot').clientWidth);
+    const altura = 220;
+    const m = { esq: 64, dir: 14, topo: 22, base: 36 };
+    svg.setAttribute('viewBox', `0 0 ${largura} ${altura}`);
+    svg.setAttribute('height', altura);
+    svg.setAttribute('aria-label', `Máximas e mínimas de cada pregão de ${nome} ${quando}. Mínima ${brl.format(resumo.minima.valor)}, máxima ${brl.format(resumo.maxima.valor)}. Use as setas para percorrer os dias.`);
+    svg.replaceChildren();
+    $('dicaCot').hidden = true;
+
+    $('legendaCot').replaceChildren(...SERIES_COT.map(s => {
+        const li = document.createElement('li');
+        const chave = el('svg', { width: 18, height: 8, 'aria-hidden': 'true' });
+        el('line', { x1: 0, x2: 18, y1: 4, y2: 4, stroke: s.cor, 'stroke-width': 2 }, chave);
+        li.append(chave, document.createTextNode(s.nome));
+        return li;
+    }));
+
+    const pontos = resumo.pontos;
+    const folga = (resumo.maxima.valor - resumo.minima.valor) * 0.08 || resumo.maxima.valor * 0.01;
+    const yMin = resumo.minima.valor - folga, yMax = resumo.maxima.valor + folga;
+    const x0 = pontos[0].t, x1 = pontos.at(-1).t;
+    const px = t => (x1 === x0 ? (m.esq + largura - m.dir) / 2 : m.esq + (t - x0) / (x1 - x0) * (largura - m.esq - m.dir));
+    const py = v => altura - m.base - (v - yMin) / (yMax - yMin) * (altura - m.topo - m.base);
+
+    // grade e eixo Y
+    for (let i = 0; i <= 3; i++) {
+        const v = yMin + (yMax - yMin) * i / 3, y = py(v);
+        el('line', { class: 'grade', x1: m.esq, x2: largura - m.dir, y1: y, y2: y }, svg);
+        el('text', { class: 'eixo', x: m.esq - 6, y: y + 3, 'text-anchor': 'end' }, svg).textContent = brl.format(v);
+    }
+    // eixo X: primeiro, meio e último pregão
+    const indicesX = [...new Set([0, Math.floor((pontos.length - 1) / 2), pontos.length - 1])];
+    for (const i of indicesX) {
+        const ancora = i === 0 && indicesX.length > 1 ? 'start' : i === pontos.length - 1 && indicesX.length > 1 ? 'end' : 'middle';
+        el('text', { class: 'eixo', x: px(pontos[i].t), y: altura - 6, 'text-anchor': ancora }, svg).textContent = dataPregao(pontos[i].t);
+    }
+
+    // linhas (com um pregão só, um ponto de cada)
+    for (const s of SERIES_COT) {
+        if (pontos.length > 1) {
+            const d = pontos.map((p, i) => `${i ? 'L' : 'M'}${px(p.t).toFixed(1)},${py(p[s.chave]).toFixed(1)}`).join('');
+            el('path', { d, fill: 'none', stroke: s.cor, 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+        } else {
+            el('circle', { cx: px(pontos[0].t), cy: py(pontos[0][s.chave]), r: 3, fill: s.cor }, svg);
+        }
+    }
+
+    // mínima e máxima do período: ponto marcado e valor escrito
+    const extremo = (ponto, cor, texto, acima) => {
+        const x = px(ponto.t), y = py(ponto.valor);
+        el('circle', { cx: x, cy: y, r: 5, fill: cor, stroke: 'var(--cartao)', 'stroke-width': 2 }, svg);
+        const ancora = x < m.esq + 50 ? 'start' : x > largura - m.dir - 50 ? 'end' : 'middle';
+        el('text', { class: 'rotulo-extremo', x, y: acima ? y - 10 : y + 17, 'text-anchor': ancora }, svg).textContent = texto;
+    };
+    extremo(resumo.maxima, 'var(--serie-max)', `Máx ${brl.format(resumo.maxima.valor)}`, true);
+    extremo(resumo.minima, 'var(--serie-min)', `Mín ${brl.format(resumo.minima.valor)}`, false);
+
+    // camada de interação
+    const cursor = el('line', { x1: 0, x2: 0, y1: m.topo, y2: altura - m.base, stroke: 'var(--texto-3)', 'stroke-width': 1, visibility: 'hidden' }, svg);
+    const marcadores = SERIES_COT.map(s => el('circle', { r: 4, fill: s.cor, stroke: 'var(--cartao)', 'stroke-width': 2, visibility: 'hidden' }, svg));
+    el('rect', { x: m.esq, y: 0, width: largura - m.esq - m.dir, height: altura, fill: 'transparent' }, svg);
+    estadoCot = { pontos, px, py, cursor, marcadores, largura, indice: null };
+}
+
+function mostrarPontoCot(indice) {
+    const g = estadoCot;
+    if (!g) return;
+    indice = Math.max(0, Math.min(g.pontos.length - 1, indice));
+    g.indice = indice;
+    const p = g.pontos[indice];
+    const x = g.px(p.t);
+    g.cursor.setAttribute('x1', x);
+    g.cursor.setAttribute('x2', x);
+    g.cursor.setAttribute('visibility', 'visible');
+    SERIES_COT.forEach((s, i) => {
+        g.marcadores[i].setAttribute('cx', x);
+        g.marcadores[i].setAttribute('cy', g.py(p[s.chave]));
+        g.marcadores[i].setAttribute('visibility', 'visible');
+    });
+    const dica = $('dicaCot');
+    const titulo = document.createElement('div');
+    titulo.className = 'data';
+    titulo.textContent = new Date(p.t).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    dica.replaceChildren(titulo, ...SERIES_COT.map(s => {
+        const linha = document.createElement('div');
+        linha.className = 'linha';
+        const chave = el('svg', { width: 12, height: 6, 'aria-hidden': 'true' });
+        el('line', { x1: 0, x2: 12, y1: 3, y2: 3, stroke: s.cor, 'stroke-width': 2 }, chave);
+        const valor = document.createElement('strong');
+        valor.textContent = brl.format(p[s.chave]);
+        const nome = document.createElement('span');
+        nome.className = 'nome';
+        nome.textContent = s.nome;
+        linha.append(chave, valor, nome);
+        return linha;
+    }));
+    dica.hidden = false;
+    const escala = $('svgCot').getBoundingClientRect().width / g.largura;
+    const xTela = x * escala, larguraDica = dica.offsetWidth;
+    const esquerda = xTela + 12 + larguraDica > $('graficoCot').clientWidth ? xTela - 12 - larguraDica : xTela + 12;
+    dica.style.left = Math.max(0, esquerda) + 'px';
+    dica.style.top = '4px';
+}
+
+function esconderPontoCot() {
+    const g = estadoCot;
+    if (!g) return;
+    g.cursor.setAttribute('visibility', 'hidden');
+    g.marcadores.forEach(c => c.setAttribute('visibility', 'hidden'));
+    $('dicaCot').hidden = true;
+    g.indice = null;
+}
+
+function indiceCot(evento) {
+    const g = estadoCot;
+    const caixa = $('svgCot').getBoundingClientRect();
+    const x = (evento.clientX - caixa.left) * g.largura / caixa.width;
+    let melhor = 0, menor = Infinity;
+    g.pontos.forEach((p, i) => {
+        const dist = Math.abs(g.px(p.t) - x);
+        if (dist < menor) { menor = dist; melhor = i; }
+    });
+    return melhor;
+}
+
+$('svgCot').addEventListener('pointermove', e => { if (estadoCot) mostrarPontoCot(indiceCot(e)); });
+$('svgCot').addEventListener('pointerdown', e => { if (estadoCot) mostrarPontoCot(indiceCot(e)); });
+$('svgCot').addEventListener('pointerleave', esconderPontoCot);
+$('svgCot').addEventListener('blur', esconderPontoCot);
+$('svgCot').addEventListener('keydown', e => {
+    const g = estadoCot;
+    if (!g) return;
+    const passo = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (e.key === 'Home') mostrarPontoCot(0);
+    else if (e.key === 'End') mostrarPontoCot(g.pontos.length - 1);
+    else if (passo) mostrarPontoCot((g.indice ?? (passo > 0 ? -1 : g.pontos.length)) + passo);
+    else return;
+    e.preventDefault();
+});
 
 function botaoTokenBrapi(texto) {
     const b = document.createElement('button');
@@ -1844,7 +2162,7 @@ function mostrarAcoes() {
             tr.appendChild(td);
             return td;
         };
-        celula(p.ticker, 'ticker');
+        celula(p.ticker, 'ticker').append(...botaoGrafico(tickerCotacao(p.ticker), p.ticker));
         celula(brl.format(p.precoMedio));
         celula(p.cotacao === null ? '—' : brl.format(p.cotacao));
         celula(String(p.quantidade));
@@ -2483,7 +2801,7 @@ function mostrarTabelaFiis(fiis) {
         botao.type = 'button';
         botao.textContent = f.ticker;
         botao.setAttribute('aria-pressed', String(f.ticker === fiiSelecionado));
-        td.appendChild(botao);
+        td.append(botao, ...botaoGrafico(f.ticker, f.ticker));
         tr.appendChild(td);
         const cotacao = cotacoes[f.ticker];
         for (const v of [f.r.cotasHoje.toLocaleString('pt-BR'), brl.format(precoMedioFii(f.aportes)),

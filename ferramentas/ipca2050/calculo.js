@@ -154,6 +154,30 @@ export function mediasMensais({ aportes, aportesFii = [], aportesAcoes = [], hoj
     return { real: total / quantos, ultimoAno: totalAno / Math.min(12, quantos), meses: quantos };
 }
 
+// Período de um histórico diário de cotação (gráfico de cotação).
+// pontos = [{ t (ms), maxima, minima, fechamento }] em ordem de data; inicio em ms.
+// O período são os pregões com t > inicio. Mínima = a menor mínima diária do
+// período, máxima = a maior máxima diária (o que foi negociado, não o fechamento).
+// Variação = atual ÷ fechamento do último pregão antes do período − 1; sem esse
+// pregão no histórico, usa o fechamento do primeiro do período. Sem pregões: null.
+export function resumoPeriodo(pontos, inicio, atual) {
+    const periodo = pontos.filter(p => p.t > inicio);
+    if (!periodo.length) return null;
+    const antes = pontos.filter(p => p.t <= inicio).at(-1) || periodo[0];
+    let minima = periodo[0], maxima = periodo[0];
+    for (const p of periodo) {
+        if (p.minima < minima.minima) minima = p;
+        if (p.maxima > maxima.maxima) maxima = p;
+    }
+    return {
+        pontos: periodo,
+        minima: { valor: minima.minima, t: minima.t },
+        maxima: { valor: maxima.maxima, t: maxima.t },
+        base: { valor: antes.fechamento, t: antes.t },
+        variacao: atual / antes.fechamento - 1,
+    };
+}
+
 // Ticker para consultar a cotação: o "F" do fim (mercado fracionário) é a mesma ação.
 export function tickerCotacao(ticker) {
     return /^[A-Z][A-Z0-9]{3}\d{1,2}F$/.test(ticker) ? ticker.slice(0, -1) : ticker;

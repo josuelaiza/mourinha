@@ -10,7 +10,7 @@ import {
     simularFii, fiiPorAno, primeiraData, deflator, mediasMensais, tickerCotacao, carteiraAcoes,
     analiseRebalanceamento, sugerirRebalanceamento, passosRebalanceamento, caixaRebalanceamento, comprasComAporte,
     resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, ultimoDiaUtil,
-    fiisPorTicker, precoMedioFii, somarFiis,
+    fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo,
 } from '../calculo.js';
 
 const TABELA_IR = [
@@ -562,4 +562,36 @@ test('vários FIIs: agrupa por ticker, preço médio e soma dos resultados', () 
     const b = { investido: 200, reinvestido: 0, patrimonioHoje: 210, patrimonio: 700, real: 400, rendaMensal: 6, rendaMensalReal: 4, rendaGastavel: 3, rendaGastavelReal: 2 };
     assert.deepEqual(somarFiis([a, null, b]), { investido: 300, reinvestido: 10, patrimonioHoje: 330, patrimonio: 1200, real: 700, rendaMensal: 11, rendaMensalReal: 7, rendaGastavel: 5, rendaGastavelReal: 3 });
     assert.equal(somarFiis([null]), null);
+});
+
+// ------------------------------------------------------------------ gráfico de cotação
+const DIA = 86400000;
+const pregoes = [ // fictícios: 5 dias seguidos
+    { t: 1 * DIA, maxima: 10.5, minima: 9.8, fechamento: 10 },
+    { t: 2 * DIA, maxima: 10.8, minima: 9.9, fechamento: 10.6 },
+    { t: 3 * DIA, maxima: 11.2, minima: 10.4, fechamento: 11 },
+    { t: 4 * DIA, maxima: 11.1, minima: 9.5, fechamento: 9.7 },
+    { t: 5 * DIA, maxima: 10.2, minima: 9.6, fechamento: 10 },
+];
+
+test('resumoPeriodo: mínima e máxima vêm das mínimas e máximas do dia, não do fechamento', () => {
+    const r = resumoPeriodo(pregoes, 1 * DIA, 10.2);
+    assert.equal(r.pontos.length, 4); // pregões depois do início
+    assert.deepEqual(r.minima, { valor: 9.5, t: 4 * DIA });
+    assert.deepEqual(r.maxima, { valor: 11.2, t: 3 * DIA });
+    assert.deepEqual(r.base, { valor: 10, t: 1 * DIA }); // fechamento do pregão antes do período
+    assert.ok(Math.abs(r.variacao - 0.02) < 1e-12); // 10,2 ÷ 10 − 1
+});
+
+test('resumoPeriodo: sem pregão antes do período, a base é o primeiro do período', () => {
+    const r = resumoPeriodo(pregoes, 0, 11);
+    assert.equal(r.pontos.length, 5);
+    assert.deepEqual(r.base, { valor: 10, t: 1 * DIA });
+    assert.ok(Math.abs(r.variacao - 0.1) < 1e-12);
+    assert.deepEqual(r.minima, { valor: 9.5, t: 4 * DIA });
+});
+
+test('resumoPeriodo: sem pregões no período devolve null', () => {
+    assert.equal(resumoPeriodo(pregoes, 5 * DIA, 10), null);
+    assert.equal(resumoPeriodo([], 0, 10), null);
 });

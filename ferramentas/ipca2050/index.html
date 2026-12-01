@@ -408,6 +408,8 @@
         .periodos button:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
         .resumo-cotacao { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
         .resumo-cotacao .kpi { background: var(--cartao-2); }
+        .resumo-cotacao .faixa { white-space: normal; font-size: 0.85rem; }
+        .resumo-cotacao .faixa span { display: block; font-size: 0.68rem; font-weight: 400; color: var(--texto-3); }
         .grafico .rotulo-extremo { font-size: 10px; fill: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; }
         .tabela .ticker .botao-grafico {
             display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; padding: 0; vertical-align: middle;
@@ -1102,7 +1104,7 @@
             <div class="resumo-cotacao">
                 <div class="kpi"><div class="rotulo"><span class="chave-serie" style="background: var(--serie-min)"></span>Mínima</div><div class="valor" id="cotMinima">—</div><div class="detalhe" id="cotMinimaData"></div></div>
                 <div class="kpi"><div class="rotulo"><span class="chave-serie" style="background: var(--serie-max)"></span>Máxima</div><div class="valor" id="cotMaxima">—</div><div class="detalhe" id="cotMaximaData"></div></div>
-                <div class="kpi"><div class="rotulo">Variação</div><div class="valor" id="cotVariacao">—</div><div class="detalhe" id="cotAtual"></div></div>
+                <div class="kpi"><div class="rotulo" id="cotRotuloVar">Variação</div><div class="valor" id="cotVariacao">—</div><div class="detalhe" id="cotAtual"></div></div>
             </div>
             <div id="blocoGraficoCot">
                 <ul class="legenda" id="legendaCot"></ul>
@@ -1914,6 +1916,8 @@ function mostrarCotacao() {
         return e;
     };
     $('cotAtual').textContent = `Atual: ${brl.format(h.atual)}`;
+    $('cotRotuloVar').textContent = a.periodo === 'ano' ? 'Atual × faixa' : 'Variação';
+    $('cotVariacao').classList.toggle('faixa', a.periodo === 'ano');
     let resumo = null, nota;
     if (a.periodo === 'dia') {
         $('cotMinima').textContent = valor(h.dia.minima);
@@ -1925,8 +1929,13 @@ function mostrarCotacao() {
         $('cotMinima').textContent = valor(h.ano.minima);
         $('cotMaxima').textContent = valor(h.ano.maxima);
         $('cotMinimaData').textContent = $('cotMaximaData').textContent = 'em 52 semanas';
-        $('cotVariacao').replaceChildren(variacao(null));
-        nota = 'Ano: a menor e a maior cotação negociadas nas últimas 52 semanas, como a brapi.dev informa. O plano grátis traz só 3 meses de histórico, então o ano fica sem gráfico e sem variação.';
+        // sem o preço de um ano atrás não há variação do ano: mostra onde a cotação de hoje está na faixa
+        const faixa = (ref, texto) => {
+            const v = ref ? h.atual / ref - 1 : null;
+            return [v === null ? '—' : `${v >= 0 ? '+' : '−'}${pct(Math.abs(v))}`, Object.assign(document.createElement('span'), { textContent: texto })];
+        };
+        $('cotVariacao').replaceChildren(...faixa(h.ano.minima, 'acima da mínima'), ...faixa(h.ano.maxima, 'abaixo da máxima'));
+        nota = 'Ano: a menor e a maior cotação negociadas nas últimas 52 semanas, como a brapi.dev informa. Atual × faixa: quanto a cotação de hoje está acima da mínima e abaixo da máxima. Não é a variação do ano, que precisaria da cotação de um ano atrás: o plano grátis traz só 3 meses de histórico, então o ano fica sem gráfico e sem variação.';
     } else {
         const fim = h.pontos.length ? h.pontos.at(-1).t : Date.now();
         const inicio = a.periodo === 'semana' ? fim - 7 * 86400000 : (() => { const d = new Date(fim); d.setMonth(d.getMonth() - 1); return d.getTime(); })();

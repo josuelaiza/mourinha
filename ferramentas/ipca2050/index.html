@@ -1048,9 +1048,9 @@
                 <div class="cabecalho">
                     <h2>O que fazer agora</h2>
                     <div class="ajuda-envoltorio"><button type="button" class="ajuda-botao" aria-expanded="false" aria-controls="ajudaSinalBtc" aria-label="Como o sinal é decidido">?</button><div class="ajuda" id="ajudaSinalBtc" hidden><ul>
-                        <li><strong>Comprar:</strong> sem bitcoin na carteira, quando a cotação está 50% ou mais abaixo da máxima histórica, medida em dólar.</li>
-                        <li><strong>Comprar mais:</strong> depois de comprar, só se cair mais 50% em relação ao seu preço médio.</li>
-                        <li><strong>Vender:</strong> 50% dos bitcoins quando a cotação chega a +100% do preço médio (o dobro). Depois, 50% do que restou em +200% e de novo em +300%.</li>
+                        <li><strong>Comprar:</strong> quando a cotação está 50% ou mais abaixo da máxima histórica, medida em dólar. A compra inicial pode ser feita aos poucos: o sinal continua até o que você pagou pelos bitcoins chegar a 10% do patrimônio.</li>
+                        <li><strong>Comprar mais:</strong> depois que o que você pagou chega a 10%, só se cair mais 50% em relação ao seu preço médio.</li>
+                        <li><strong>Vender:</strong> também depois que o que você pagou chega a 10%: 50% dos bitcoins quando a cotação chega a +100% do preço médio (o dobro). Depois, 50% do que restou em +200% e de novo em +300%.</li>
                         <li><strong>Voltar à base:</strong> depois de alguma venda, quando a cotação volta ao preço médio, compra de novo até completar o teto de 10%.</li>
                         <li>Toda compra vai no máximo até o teto: o bitcoin valer 10% do patrimônio, já contando ele.</li>
                         <li><strong>Preço médio</strong> aqui é o de todas as compras: total pago ÷ total de bitcoins comprados. Ele só fica diferente do preço médio da tabela (o da declaração) depois de vender e comprar de novo.</li>
@@ -1272,7 +1272,7 @@
 import { simular, simularFii, fiiPorAno, hojeLocal, aporteParaMeta, primeiraData, deflator, mediasMensais, tickerCotacao, carteiraAcoes,
     analiseRebalanceamento, sugerirRebalanceamento, passosRebalanceamento, caixaRebalanceamento, comprasComAporte,
     resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo,
-    carteiraBitcoin, estrategiaBitcoin, apuracaoBitcoin, resumoAnualBitcoin, anosBitcoin, vendasBitcoinNoMes, LIMITE_ISENCAO_CRIPTO } from './calculo.js?v=19';
+    carteiraBitcoin, estrategiaBitcoin, apuracaoBitcoin, resumoAnualBitcoin, anosBitcoin, vendasBitcoinNoMes, LIMITE_ISENCAO_CRIPTO } from './calculo.js?v=20';
 import * as cripto from './cripto.js?v=18';
 
 const $ = id => document.getElementById(id);
@@ -2444,7 +2444,7 @@ async function buscarBitcoin() {
 $('atualizarBtc').addEventListener('click', buscarBitcoin);
 
 // Chamada pelo Hoje do Panorama, que já tem o patrimônio de hoje (null: falta cotação)
-function mostrarBitcoin(patrimonio) {
+function mostrarBitcoin(patrimonio, acoesPeloAportado = false) {
     const c = carteiraBitcoin(aportesBitcoin, bitcoin ? bitcoin.preco : null);
     const tem = aportesBitcoin.length > 0, temBtc = c.quantidade > 0;
     $('btcAportado').textContent = tem ? brl.format(c.liquido) : '—';
@@ -2483,7 +2483,7 @@ function mostrarBitcoin(patrimonio) {
     if (bitcoin) linha.firstChild.append(botaoGraficoBtc());
     $('corpoBtc').replaceChildren(linha);
 
-    mostrarEstrategia(c, patrimonio);
+    mostrarEstrategia(c, patrimonio, acoesPeloAportado);
     mostrarImpostosBitcoin();
 }
 
@@ -2522,7 +2522,7 @@ function distanciaTexto(d) {
     return d > 0 ? `falta subir ${pct(d)}` : `falta cair ${pct(-d)}`;
 }
 
-function mostrarEstrategia(c, patrimonio) {
+function mostrarEstrategia(c, patrimonio, acoesPeloAportado = false) {
     const sinal = $('sinalBtc'), regua = $('reguaBtc'), teto = $('tetoBtc');
     if (!bitcoin) {
         ultimaEstrategia = null;
@@ -2554,6 +2554,9 @@ function mostrarEstrategia(c, patrimonio) {
         if (s.gatilho === 'compra') {
             titulo.textContent = 'Comprar';
             partes.push(paragrafo('O bitcoin está ', [pct(1 - bitcoin.precoUsd / bitcoin.maximaUsd)], ` abaixo da máxima histórica de ${usd.format(bitcoin.maximaUsd)} (${mesAno(bitcoin.maximaData)}). O gatilho é 50%.`));
+            if (e.formacao) partes.push(e.teto
+                ? paragrafo('Você já pagou ', [brl.format(c.investido)], ' pelos bitcoins (', [pct(e.teto.custo)], ' do patrimônio). A compra inicial continua até chegar a 10%; aí começam as vendas e o comprar mais.')
+                : paragrafo('Você já pagou ', [brl.format(c.investido)], ' pelos bitcoins. A compra inicial continua até chegar a 10% do patrimônio; aí começam as vendas e o comprar mais.'));
         } else if (s.gatilho === 'mais') {
             titulo.textContent = 'Comprar mais';
             partes.push(paragrafo('A cotação está ', [pct(1 - preco / pm)], ' abaixo do seu preço médio de ', [brl.format(pm)], '. O gatilho é 50%.'));
@@ -2562,14 +2565,16 @@ function mostrarEstrategia(c, patrimonio) {
             partes.push(paragrafo('Depois das vendas, a cotação voltou ao seu preço médio de ', [brl.format(pm)], '.'));
         }
         partes.push(s.valor === null
-            ? paragrafo('Compre até o bitcoin valer 10% do patrimônio. Falta a cotação de alguma ação para calcular quanto.')
+            ? paragrafo(`Compre até o bitcoin valer 10% do patrimônio. Falta o patrimônio de hoje para calcular quanto${e.formacao ? ' e para conferir se o que você pagou já chegou a 10%' : ''}.`)
             : paragrafo('Pode comprar até ', [brl.format(s.valor)], ': é o que falta para o bitcoin chegar a 10% do patrimônio.'));
     } else {
         titulo.textContent = 'Aguardar';
         if (s.motivo === 'teto-cheio') {
             partes.push(paragrafo('A cotação chegou a um gatilho de compra, mas o bitcoin já vale ', [pct(e.teto.parte)], ' do patrimônio: o teto de 10% está cheio.'));
         } else {
-            partes.push(paragrafo(s.motivo === 'fim-das-vendas' ? 'As três vendas da estratégia já foram feitas.' : 'Nenhum gatilho foi atingido.'));
+            partes.push(paragrafo(s.motivo === 'fim-das-vendas' ? 'As três vendas da estratégia já foram feitas.'
+                : e.formacao ? 'A compra inicial ainda não chegou a 10% do patrimônio: o sinal de comprar volta quando a cotação estiver 50% abaixo da máxima histórica.'
+                : 'Nenhum gatilho foi atingido.'));
             const ativos = e.gatilhos.filter(g => g.estado === 'aguardando');
             const acima = ativos.filter(g => g.preco > preco).at(-1), abaixo = ativos.find(g => g.preco <= preco);
             for (const [rotulo, g] of [['Próximo para cima', acima], ['Próximo para baixo', abaixo]]) {
@@ -2601,7 +2606,7 @@ function mostrarEstrategia(c, patrimonio) {
         let estado;
         if (g.estado === 'feito') estado = 'Feito';
         else if (g.estado === 'agora') estado = s.motivo === 'teto-cheio' && s.gatilho === g.id ? 'Chegou, mas o teto de 10% está cheio' : 'Chegou';
-        else if (g.estado === 'referencia') estado = `A cotação está ${pctSinal(preco / g.preco - 1)} em relação ao preço médio. É a base das vendas e do comprar mais`;
+        else if (g.estado === 'referencia') estado = `A cotação está ${pctSinal(preco / g.preco - 1)} em relação ao preço médio. É a base das vendas e do comprar mais${e.formacao ? ', que começam quando o que você pagou chegar a 10% do patrimônio' : ''}`;
         else estado = distanciaTexto(g.distancia).replace(/^f/, 'F');
         if (g.id === 'compra') estado += `. Máxima: ${usd.format(bitcoin.maximaUsd)} (${mesAno(bitcoin.maximaData)}), em reais pelo dólar de hoje`;
         itens.push(itemRegua(g.estado, nomeGatilho(g, c.etapa, false), brl.format(g.preco), estado + '.'));
@@ -2611,7 +2616,7 @@ function mostrarEstrategia(c, patrimonio) {
 
     // teto
     if (!e.teto) {
-        teto.replaceChildren(paragrafo('Falta a cotação de alguma ação para saber o patrimônio de hoje.'));
+        teto.replaceChildren(paragrafo('Falta o patrimônio de hoje para calcular o teto.'));
     } else {
         const valorBtc = c.quantidade * preco;
         teto.replaceChildren(
@@ -2620,6 +2625,7 @@ function mostrarEstrategia(c, patrimonio) {
                 ? paragrafo('Teto: ', [brl.format(e.teto.limite)], '. Passou do teto em ', [brl.format(valorBtc - e.teto.limite)], ': não compre mais.')
                 : paragrafo('Teto: ', [brl.format(e.teto.limite)], '. Ainda cabe comprar: ', [brl.format(e.teto.cabe)], '.'),
         );
+        if (acoesPeloAportado) teto.append(paragrafo('Sem a cotação de alguma ação: as ações entram no patrimônio pelo aportado (compras − vendas), sem valorização.'));
     }
 }
 
@@ -3518,7 +3524,10 @@ function mostrarHoje() {
         `Reinvestimento: rendimentos e dividendos usados para comprar cotas ou ações (Origem = Rendimento) entram aqui de forma indireta, pelas cotas e ações que eles compraram. Como essas compras não entram no Total aportado, o valor delas aparece como ganho na linha de baixo. Provento recebido e ainda não reinvestido (parado na corretora) não entra.`,
         `O Tesouro não usa cotação de mercado: o título é marcado a mercado todo dia, e a página não tem esse preço.`,
     ]);
-    mostrarBitcoin(patrimonioHoje);
+    // teto do bitcoin: sem a cotação de alguma ação, as ações entram pelo aportado (sem valorização)
+    const acoesPeloAportado = acoesHoje === null;
+    const patrimonioTeto = btcHoje === null ? null : ipcaHoje + fiiHoje + (acoesPeloAportado ? acoesAportado : acoesHoje) + btcHoje;
+    mostrarBitcoin(patrimonioTeto, acoesPeloAportado);
 }
 
 function recalcular() {

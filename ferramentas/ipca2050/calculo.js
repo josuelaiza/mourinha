@@ -413,8 +413,9 @@ const RESIDUO_BTC = 1e-9;                   // abaixo disso, a quantidade é zer
 // Compras e vendas em ordem de data, pelo custo médio (como nas ações).
 // etapa = vendas feitas depois da última compra (0 a 3: quantas vendas da escada já foram).
 // comprado / pago = soma de todas as compras (quantidade e R$), para o preço médio da estratégia.
+// vendasPosicao = vendas desde que a posição foi aberta (zera quando a posição zera).
 function percorrerBitcoin(aportes, ate) {
-    let quantidade = 0, investido = 0, liquido = 0, etapa = 0, comprado = 0, pago = 0;
+    let quantidade = 0, investido = 0, liquido = 0, etapa = 0, comprado = 0, pago = 0, vendasPosicao = 0;
     const vendas = [];
     const ordenados = [...aportes].filter(a => !ate || a.data <= ate).sort((x, y) => x.data.localeCompare(y.data));
     for (const a of ordenados) {
@@ -424,7 +425,8 @@ function percorrerBitcoin(aportes, ate) {
             vendas.push({ data: a.data, quantidade: vendida, valor: a.valor, lucro: a.valor - custoBaixado });
             quantidade -= vendida;
             investido -= custoBaixado;
-            if (quantidade < RESIDUO_BTC) { quantidade = 0; investido = 0; }
+            vendasPosicao++;
+            if (quantidade < RESIDUO_BTC) { quantidade = 0; investido = 0; vendasPosicao = 0; }
             liquido -= a.valor;
             etapa++;
         } else {
@@ -436,7 +438,7 @@ function percorrerBitcoin(aportes, ate) {
             etapa = 0;
         }
     }
-    return { quantidade, investido, liquido, etapa, vendas, comprado, pago };
+    return { quantidade, investido, liquido, etapa, vendas, comprado, pago, vendasPosicao };
 }
 
 // Posição em bitcoin. preco = cotação em R$ (null: sem cotação).
@@ -456,6 +458,7 @@ export function carteiraBitcoin(aportes, preco = null) {
         precoMedio: r.quantidade > 0 ? r.investido / r.quantidade : null,
         precoMedioCompras: r.quantidade > 0 && r.comprado > 0 ? r.pago / r.comprado : null,
         etapa: Math.min(r.etapa, MULTIPLOS_VENDA.length),
+        vendasPosicao: r.vendasPosicao,
         lucroRealizado: r.vendas.reduce((s, v) => s + v.lucro, 0),
         atual,
         lucro: atual === null ? null : atual - r.investido,
@@ -474,22 +477,32 @@ export function carteiraBitcoin(aportes, preco = null) {
 //             [{ id, acao, preco, distancia (preco ÷ cotação − 1), estado: 'feito' | 'agora' | 'aguardando' | 'referencia' }]
 //   sinal:    { tipo: 'comprar' | 'vender' | 'aguardar', gatilho (id ou null), valor, quantidade, motivo }
 //             motivo, no aguardar: 'longe' | 'teto-cheio' | 'fim-das-vendas'
+//   formacao: true na compra inicial: com bitcoin e sem venda desde que a posição abriu,
+//             enquanto o custo do que tem (investido) não chega a 10% do patrimônio
+//             (sem patrimônio, não dá para conferir: continua na compra inicial).
+//             Nela só vale o gatilho de comprar (50% abaixo da máxima); as vendas e o
+//             comprar mais começam quando o custo chega a 10%.
 export function estrategiaBitcoin({ carteira, preco, precoUsd, maximaUsd, patrimonio = null }) {
     const valorBtc = carteira.quantidade * preco;
-    const teto = typeof patrimonio === 'number' && patrimonio > 0 ? (() => {
+    const temPatrimonio = typeof patrimonio === 'number' && patrimonio > 0;
+    const teto = temPatrimonio ? (() => {
         const limite = TETO_BITCOIN * patrimonio;
-        return { limite, parte: valorBtc / patrimonio, cabe: Math.max(0, limite - valorBtc) };
+        return { limite, parte: valorBtc / patrimonio, cabe: Math.max(0, limite - valorBtc), custo: carteira.investido / patrimonio };
     })() : null;
     const cabe = teto ? teto.cabe : null; // null: não dá para saber quanto
     const temEspaco = cabe === null || cabe > 0.005;
     const g = (id, acao, p, estado) => ({ id, acao, preco: p, distancia: p / preco - 1, estado });
     const gatilhos = [];
+    const temBitcoin = carteira.quantidade > 0;
+    const formacao = temBitcoin && !(carteira.vendasPosicao > 0)
+        && (!teto || carteira.investido < teto.limite - 0.005);
     let sinal;
 
-    if (!(carteira.quantidade > 0)) {
+    if (!temBitcoin || formacao) {
         const compra = maximaUsd * (1 - QUEDA_COMPRA) * (preco / precoUsd); // em R$, pelo dólar de hoje
         const chegou = preco <= compra;
         gatilhos.push(g('compra', 'comprar', compra, chegou ? 'agora' : 'aguardando'));
+        if (formacao) gatilhos.push(g('base', 'referencia', carteira.precoMedioCompras, 'referencia'));
         sinal = chegou && temEspaco ? { tipo: 'comprar', gatilho: 'compra', valor: cabe }
             : { tipo: 'aguardar', gatilho: chegou ? 'compra' : null, motivo: chegou ? 'teto-cheio' : 'longe' };
     } else {
@@ -517,7 +530,7 @@ export function estrategiaBitcoin({ carteira, preco, precoUsd, maximaUsd, patrim
         }
     }
     gatilhos.sort((a, b) => b.preco - a.preco);
-    return { teto, gatilhos, sinal };
+    return { teto, gatilhos, sinal, formacao };
 }
 
 // Apuração do bitcoin mês a mês (só os meses com venda):

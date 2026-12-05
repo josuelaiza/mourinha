@@ -681,14 +681,55 @@ test('bitcoin: com posição, vende 50% no dobro do preço médio; régua em ord
     perto(r.teto.cabe, 0);
 });
 
+test('bitcoin: compra inicial continua enquanto o custo não chega a 10% do patrimônio', () => {
+    // pagou R$ 2 mil; patrimônio R$ 100 mil → custo 2%: ainda na compra inicial
+    const c = carteiraBitcoin([btc('2031-01-10', 0.01, 2000)]); // preço médio R$ 200 mil
+    const r = estrategiaBitcoin({ carteira: c, preco: 150000, precoUsd: 30000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(r.formacao, true);
+    perto(r.teto.custo, 0.02);
+    assert.deepEqual(r.gatilhos.map(g => [g.id, g.estado]), [['compra', 'agora'], ['base', 'referencia']]);
+    assert.equal(r.sinal.tipo, 'comprar');
+    assert.equal(r.sinal.gatilho, 'compra');
+    perto(r.sinal.valor, 10000 - 1500);
+    // fora da zona (menos de 50% abaixo da máxima): aguarda, sem vender nem comprar mais
+    const longe = estrategiaBitcoin({ carteira: c, preco: 450000, precoUsd: 90000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(longe.formacao, true);
+    assert.equal(longe.sinal.tipo, 'aguardar');
+    assert.equal(longe.sinal.motivo, 'longe');
+    assert.equal(longe.gatilhos.some(g => g.acao === 'vender'), false);
+    // pelo valor de mercado o teto encheu, mas o custo não: aguarda por teto cheio
+    const cheio = estrategiaBitcoin({ carteira: c, preco: 240000, precoUsd: 48000, maximaUsd: 100000, patrimonio: 22000 });
+    assert.equal(cheio.formacao, true);
+    assert.equal(cheio.sinal.motivo, 'teto-cheio');
+    // sem patrimônio (falta cotação): continua comprando, sem valor
+    const semP = estrategiaBitcoin({ carteira: c, preco: 150000, precoUsd: 30000, maximaUsd: 100000, patrimonio: null });
+    assert.equal(semP.formacao, true);
+    assert.equal(semP.sinal.tipo, 'comprar');
+    assert.equal(semP.sinal.valor, null);
+    // custo chegou a 10%: acaba a compra inicial, começam vendas e comprar mais
+    const completo = carteiraBitcoin([btc('2031-01-10', 0.01, 2000), btc('2031-02-10', 0.04, 8000)]);
+    const depois = estrategiaBitcoin({ carteira: completo, preco: 150000, precoUsd: 30000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(depois.formacao, false);
+    assert.equal(depois.sinal.tipo, 'aguardar'); // caiu 25% do preço médio: ainda não é o comprar mais
+    assert.equal(depois.gatilhos.some(g => g.id === 'compra'), false);
+    // depois de uma venda não volta à compra inicial, mesmo com custo abaixo de 10%
+    const vendeu = carteiraBitcoin([btc('2031-01-10', 0.01, 2000), btc('2031-03-10', 0.005, 2000, true)]);
+    assert.equal(estrategiaBitcoin({ carteira: vendeu, preco: 150000, precoUsd: 30000, maximaUsd: 100000, patrimonio: 100000 }).formacao, false);
+    // vendeu tudo e comprou de novo: nova compra inicial
+    const deNovo = carteiraBitcoin([btc('2031-01-10', 0.01, 2000), btc('2031-03-10', 0.01, 4000, true), btc('2031-05-10', 0.01, 1500)]);
+    assert.equal(deNovo.vendasPosicao, 0);
+    assert.equal(estrategiaBitcoin({ carteira: deNovo, preco: 150000, precoUsd: 30000, maximaUsd: 100000, patrimonio: 100000 }).formacao, true);
+});
+
 test('bitcoin: comprar mais só com queda de 50% sobre o preço médio e espaço no teto', () => {
-    const c = carteiraBitcoin([btc('2031-01-10', 0.05, 10000)]);
-    const quase = estrategiaBitcoin({ carteira: c, preco: 120000, precoUsd: 24000, maximaUsd: 100000, patrimonio: 200000 });
+    const c = carteiraBitcoin([btc('2031-01-10', 0.05, 10000)]); // custo = 10% de R$ 100 mil
+    const quase = estrategiaBitcoin({ carteira: c, preco: 120000, precoUsd: 24000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(quase.formacao, false);
     assert.equal(quase.sinal.tipo, 'aguardar'); // caiu 40%: não compra
-    const r = estrategiaBitcoin({ carteira: c, preco: 90000, precoUsd: 18000, maximaUsd: 100000, patrimonio: 200000 });
+    const r = estrategiaBitcoin({ carteira: c, preco: 90000, precoUsd: 18000, maximaUsd: 100000, patrimonio: 100000 });
     assert.equal(r.sinal.tipo, 'comprar');
     assert.equal(r.sinal.gatilho, 'mais');
-    perto(r.sinal.valor, 20000 - 4500);
+    perto(r.sinal.valor, 10000 - 4500);
     const cheio = estrategiaBitcoin({ carteira: c, preco: 90000, precoUsd: 18000, maximaUsd: 100000, patrimonio: 40000 });
     assert.equal(cheio.sinal.tipo, 'aguardar');
     assert.equal(cheio.sinal.motivo, 'teto-cheio');

@@ -30,6 +30,6 @@
   "sincronizacao": {
     "repo": "josuelaiza/mourinha",
     "workflow": "sincronizar-aportes.yml",
-    "notion": { "ipca": "71e2e703068840b6ae46d92fa4b038cd", "paginaFii": "4187d47f63b48111a29aeb5390b449a6", "paginaAcoes": "4187d47f63b481558941d26f4d3bfa9d" }
+    "notion": { "ipca": "71e2e703068840b6ae46d92fa4b038cd", "paginaFii": "4187d47f63b48111a29aeb5390b449a6", "paginaAcoes": "4187d47f63b481558941d26f4d3bfa9d", "bitcoin": "42d7d47f63b481bcb985e9fcea44efce" }
   }
 }

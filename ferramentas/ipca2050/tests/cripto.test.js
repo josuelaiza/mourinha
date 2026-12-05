@@ -365,3 +365,28 @@ test('sincronização de ações e profunda: compra, venda, origem e reconstruç
         rmSync(pasta, { recursive: true, force: true });
     }
 });
+
+test('sincronização de bitcoin: compra e venda cifradas; linha sem operação é ignorada', async () => {
+    const pasta = mkdtempSync(join(tmpdir(), 'ipca2050-teste-'));
+    try {
+        const keys = await gerarChaves(SENHA_FICTICIA);
+        const { gravar, rodar, dados } = ambienteSync(pasta, keys);
+        const paginaBtc = (id, data, operacao, qtd, valor) => ({ id, properties: { Data: titulo(data), 'Operação': sel(operacao), 'Quantidade (BTC)': num(qtd), Valor: num(valor) } });
+        gravar({ bitcoin: [
+            paginaBtc('d1111111-1111-4111-8111-111111111111', '10/03/2031', 'Compra', 0.00123456, 300),
+            paginaBtc('d2222222-2222-4222-8222-222222222222', '11/04/2031', 'Venda', 0.0005, 222.22),
+            paginaBtc('d3333333-3333-4333-8333-333333333333', '12/04/2031', null, 0.001, 100), // sem operação
+            paginaBtc('d4444444-4444-4444-8444-444444444444', '13/04/2031', 'Compra', 0, 100), // quantidade zero
+        ] });
+        const saida = rodar();
+        assert.match(saida, /2 aporte\(s\) novo\(s\).*2 linha\(s\) ignorada\(s\)/);
+        assert.ok(!/0[.,]00123|222|2031|bitcoin/i.test(saida), 'a saída mostrou valores');
+        const d = dados();
+        assert.ok(!/bitcoin|venda|0\.00123|222/i.test(foraDaCifra(d)), 'valor ou tipo em claro no data.json');
+        const chave = await abrirChavePrivada(keys, SENHA_FICTICIA);
+        assert.deepEqual(await decifrarEntrada(chave, d.entries[0]), { tipo: 'bitcoin', data: '2031-03-10', quantidade: 0.00123456, valor: 300 });
+        assert.deepEqual(await decifrarEntrada(chave, d.entries[1]), { tipo: 'bitcoin', data: '2031-04-11', quantidade: 0.0005, valor: 222.22, operacao: 'venda' });
+    } finally {
+        rmSync(pasta, { recursive: true, force: true });
+    }
+});

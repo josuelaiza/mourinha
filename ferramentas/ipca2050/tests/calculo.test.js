@@ -11,6 +11,7 @@ import {
     analiseRebalanceamento, sugerirRebalanceamento, passosRebalanceamento, caixaRebalanceamento, comprasComAporte,
     resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, ultimoDiaUtil,
     fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo,
+    carteiraBitcoin, estrategiaBitcoin, apuracaoBitcoin, resumoAnualBitcoin, anosBitcoin, vendasBitcoinNoMes,
 } from '../calculo.js';
 
 const TABELA_IR = [
@@ -342,6 +343,17 @@ test('médias mensais de aporte: desde o primeiro aporte e último ano', () => {
     });
     perto(comAcoes.real, (1000 + 900 - 300) / 3);
     assert.equal(comAcoes.meses, 3);
+
+    // bitcoin: compra soma, venda desconta
+    const comBitcoin = mediasMensais({
+        aportes: [{ data: '2030-01-05', valor: 1000, taxa: 0.07 }],
+        aportesBitcoin: [
+            { data: '2030-02-10', quantidade: 0.01, valor: 600 },
+            { data: '2030-03-10', quantidade: 0.002, valor: 150, operacao: 'venda' },
+        ],
+        hoje: '2030-03-25',
+    });
+    perto(comBitcoin.real, (1000 + 600 - 150) / 3);
 });
 
 test('ações: ticker fracionário consulta a cotação sem o F', () => {
@@ -594,4 +606,173 @@ test('resumoPeriodo: sem pregão antes do período, a base é o primeiro do per�
 test('resumoPeriodo: sem pregões no período devolve null', () => {
     assert.equal(resumoPeriodo(pregoes, 5 * DIA, 10), null);
     assert.equal(resumoPeriodo([], 0, 10), null);
+});
+
+// ------------------------------------------------------------------
+// Bitcoin (valores fictícios; esperados calculados à mão)
+// ------------------------------------------------------------------
+const btc = (data, quantidade, valor, venda) => ({ tipo: 'bitcoin', data, quantidade, valor, ...(venda ? { operacao: 'venda' } : {}) });
+
+test('bitcoin: posição pelo custo médio e etapa da escada de vendas', () => {
+    const aportes = [
+        btc('2031-01-10', 0.01, 3000),
+        btc('2031-02-10', 0.01, 1000),
+        btc('2031-03-10', 0.01, 4000, true),
+    ];
+    const c = carteiraBitcoin(aportes, 400000);
+    perto(c.quantidade, 0.01);
+    perto(c.investido, 2000);
+    perto(c.precoMedio, 200000);
+    perto(c.liquido, 0);
+    perto(c.lucroRealizado, 2000);
+    perto(c.atual, 4000);
+    perto(c.lucro, 2000);
+    perto(c.lucroPct, 1);
+    assert.equal(c.etapa, 1);
+    // compra depois da venda zera a etapa
+    assert.equal(carteiraBitcoin([...aportes, btc('2031-04-01', 0.01, 1500)]).etapa, 0);
+    // sem cotação
+    const s = carteiraBitcoin(aportes);
+    assert.equal(s.atual, null);
+    assert.equal(s.lucro, null);
+    // sem nada
+    assert.equal(carteiraBitcoin([]).precoMedio, null);
+});
+
+test('bitcoin: sem posição, compra quando cai 50% da máxima em dólar', () => {
+    // máxima US$ 100 mil; dólar a R$ 5 → gatilho R$ 250 mil
+    const vazia = carteiraBitcoin([]);
+    const r = estrategiaBitcoin({ carteira: vazia, preco: 250000, precoUsd: 50000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(r.gatilhos.length, 1);
+    perto(r.gatilhos[0].preco, 250000);
+    assert.equal(r.gatilhos[0].estado, 'agora');
+    assert.equal(r.sinal.tipo, 'comprar');
+    perto(r.sinal.valor, 10000);
+    perto(r.teto.limite, 10000);
+    perto(r.teto.parte, 0);
+
+    const longe = estrategiaBitcoin({ carteira: vazia, preco: 300000, precoUsd: 60000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(longe.sinal.tipo, 'aguardar');
+    assert.equal(longe.sinal.motivo, 'longe');
+    perto(longe.gatilhos[0].distancia, 250000 / 300000 - 1);
+
+    // sem patrimônio (falta cotação): compra sem valor e sem teto
+    const semP = estrategiaBitcoin({ carteira: vazia, preco: 250000, precoUsd: 50000, maximaUsd: 100000, patrimonio: null });
+    assert.equal(semP.sinal.tipo, 'comprar');
+    assert.equal(semP.sinal.valor, null);
+    assert.equal(semP.teto, null);
+});
+
+test('bitcoin: com posição, vende 50% no dobro do preço médio; régua em ordem', () => {
+    const c = carteiraBitcoin([btc('2031-01-10', 0.05, 10000)]); // preço médio R$ 200 mil
+    const r = estrategiaBitcoin({ carteira: c, preco: 420000, precoUsd: 84000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.deepEqual(r.gatilhos.map(g => [g.id, g.preco, g.estado]), [
+        ['venda3', 800000, 'aguardando'],
+        ['venda2', 600000, 'aguardando'],
+        ['venda1', 400000, 'agora'],
+        ['base', 200000, 'referencia'],
+        ['mais', 100000, 'aguardando'],
+    ]);
+    assert.equal(r.sinal.tipo, 'vender');
+    assert.equal(r.sinal.gatilho, 'venda1');
+    perto(r.sinal.quantidade, 0.025);
+    perto(r.sinal.valor, 10500);
+    perto(r.teto.parte, 0.21);
+    perto(r.teto.cabe, 0);
+});
+
+test('bitcoin: comprar mais só com queda de 50% sobre o preço médio e espaço no teto', () => {
+    const c = carteiraBitcoin([btc('2031-01-10', 0.05, 10000)]);
+    const quase = estrategiaBitcoin({ carteira: c, preco: 120000, precoUsd: 24000, maximaUsd: 100000, patrimonio: 200000 });
+    assert.equal(quase.sinal.tipo, 'aguardar'); // caiu 40%: não compra
+    const r = estrategiaBitcoin({ carteira: c, preco: 90000, precoUsd: 18000, maximaUsd: 100000, patrimonio: 200000 });
+    assert.equal(r.sinal.tipo, 'comprar');
+    assert.equal(r.sinal.gatilho, 'mais');
+    perto(r.sinal.valor, 20000 - 4500);
+    const cheio = estrategiaBitcoin({ carteira: c, preco: 90000, precoUsd: 18000, maximaUsd: 100000, patrimonio: 40000 });
+    assert.equal(cheio.sinal.tipo, 'aguardar');
+    assert.equal(cheio.sinal.motivo, 'teto-cheio');
+});
+
+test('bitcoin: depois de vender, próxima venda em × 3 e volta à base no preço médio', () => {
+    const aportes = [btc('2031-01-10', 0.05, 10000), btc('2031-02-10', 0.025, 10500, true)];
+    const c = carteiraBitcoin(aportes);
+    perto(c.precoMedio, 200000);
+    const base = estrategiaBitcoin({ carteira: c, preco: 190000, precoUsd: 38000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(base.sinal.tipo, 'comprar');
+    assert.equal(base.sinal.gatilho, 'base');
+    perto(base.sinal.valor, 10000 - 0.025 * 190000);
+    assert.equal(base.gatilhos.find(g => g.id === 'venda1').estado, 'feito');
+    assert.equal(base.gatilhos.some(g => g.id === 'mais'), false);
+
+    const alta = estrategiaBitcoin({ carteira: c, preco: 650000, precoUsd: 130000, maximaUsd: 100000, patrimonio: 100000 });
+    assert.equal(alta.sinal.tipo, 'vender');
+    assert.equal(alta.sinal.gatilho, 'venda2');
+    perto(alta.sinal.quantidade, 0.0125);
+
+    const tres = carteiraBitcoin([...aportes, btc('2031-03-10', 0.0125, 8000, true), btc('2031-04-10', 0.00625, 5000, true)]);
+    assert.equal(tres.etapa, 3);
+    const fim = estrategiaBitcoin({ carteira: tres, preco: 900000, precoUsd: 180000, maximaUsd: 180000, patrimonio: 100000 });
+    assert.equal(fim.sinal.tipo, 'aguardar');
+    assert.equal(fim.sinal.motivo, 'fim-das-vendas');
+});
+
+test('bitcoin: IR mês a mês (isenção de R$ 35 mil, 15% sobre o lucro, DARF mínimo)', () => {
+    const aportes = [
+        btc('2031-01-05', 1, 100000),
+        btc('2031-03-10', 0.2, 40000, true),  // custo 20 mil, lucro 20 mil, vendas > 35 mil
+        btc('2031-05-10', 0.1, 30000, true),  // lucro 20 mil, isento
+        btc('2031-06-10', 0.1, 5000, true),   // prejuízo 5 mil
+        btc('2031-07-15', 0.5, 40000, true),  // prejuízo 10 mil, vendas > 35 mil
+    ];
+    const m = apuracaoBitcoin(aportes);
+    assert.deepEqual(m.map(x => [x.mes, x.vendas, x.lucro, x.isento, x.imposto, x.darf, x.prazo]), [
+        ['2031-03', 40000, 20000, false, 3000, 3000, '2031-04-30'],
+        ['2031-05', 30000, 20000, true, 0, 0, null],
+        ['2031-06', 5000, -5000, true, 0, 0, null],
+        ['2031-07', 40000, -10000, false, 0, 0, null],
+    ]);
+    // imposto abaixo de R$ 10 fica para o mês seguinte
+    const pequeno = apuracaoBitcoin([
+        btc('2031-01-05', 1, 100000),
+        btc('2031-02-10', 0.36, 36050, true), // lucro 50 → 7,50
+        btc('2031-03-10', 0.36, 36020, true), // lucro 20 → 3,00; total 10,50
+    ]);
+    assert.deepEqual(pequeno.map(x => [x.imposto, x.darf, x.pendente]), [[7.5, 0, 7.5], [3, 10.5, 0]]);
+
+    perto(vendasBitcoinNoMes(aportes, '2031-03'), 40000);
+    perto(vendasBitcoinNoMes(aportes, '2031-04'), 0);
+    assert.deepEqual(anosBitcoin([...aportes, btc('2033-01-01', 0.1, 1000)]), [2033, 2031]);
+});
+
+test('bitcoin: declaração (custo em 31/12 e lucro isento do ano)', () => {
+    const aportes = [
+        btc('2031-01-05', 1, 100000),
+        btc('2031-05-10', 0.1, 30000, true), // lucro 20 mil, isento
+        btc('2031-06-10', 0.1, 5000, true),  // prejuízo
+        btc('2032-02-01', 0.2, 30000),
+    ];
+    const r31 = resumoAnualBitcoin(aportes, 2031);
+    assert.equal(r31.anterior, 0);
+    assert.equal(r31.atual, 80000);
+    perto(r31.quantidade, 0.8);
+    assert.equal(r31.lucroIsento, 20000);
+    const r32 = resumoAnualBitcoin(aportes, 2032);
+    assert.equal(r32.anterior, 80000);
+    assert.equal(r32.atual, 110000);
+    assert.equal(r32.lucroIsento, 0);
+});
+
+test('bitcoin: base da estratégia é a média de todas as compras, mesmo depois de vender e recomprar', () => {
+    const aportes = [
+        btc('2031-01-10', 1, 100000),
+        btc('2031-02-10', 0.5, 100000, true),
+        btc('2031-03-10', 0.5, 75000),
+    ];
+    const c = carteiraBitcoin(aportes);
+    perto(c.precoMedio, 125000);              // custo médio (declaração): (50 mil + 75 mil) ÷ 1
+    perto(c.precoMedioCompras, 175000 / 1.5); // todas as compras: 175 mil ÷ 1,5
+    const r = estrategiaBitcoin({ carteira: c, preco: 240000, precoUsd: 48000, maximaUsd: 100000, patrimonio: 1000000 });
+    perto(r.gatilhos.find(g => g.id === 'venda1').preco, 2 * 175000 / 1.5);
+    assert.equal(r.sinal.tipo, 'vender');
 });

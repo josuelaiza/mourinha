@@ -127,21 +127,22 @@ export function primeiraData(...listas) {
     return menor;
 }
 
-// Média mensal do dinheiro aportado (IPCA+, compras de FII com origem Aporte e
-// ações: compra soma, venda desconta no mês dela; compras com rendimento do fundo
+// Média mensal do dinheiro aportado (IPCA+, compras de FII com origem Aporte,
+// ações e bitcoin: compra soma, venda desconta no mês dela; compras com rendimento do fundo
 // ou com dividendos não contam, como no total aportado).
 //   real:      total ÷ meses do mês do primeiro aporte até o mês atual, contando os dois
 //              e também os meses sem aporte
 //   ultimoAno: o mesmo, só com o mês atual e os 11 anteriores (ou menos meses,
 //              se o primeiro aporte foi há menos de 12 meses)
 // Sem aportes: null.
-export function mediasMensais({ aportes, aportesFii = [], aportesAcoes = [], hoje }) {
+export function mediasMensais({ aportes, aportesFii = [], aportesAcoes = [], aportesBitcoin = [], hoje }) {
     const mes = data => { const [a, m] = data.split('-').map(Number); return a * 12 + (m - 1); };
     const lista = [
         ...aportes.map(a => ({ data: a.data, valor: a.valor })),
         ...aportesFii.filter(a => a.origem !== 'rendimento').map(a => ({ data: a.data, valor: a.cotas * a.preco })),
         ...aportesAcoes.filter(a => a.operacao === 'venda' || a.origem !== 'rendimento')
             .map(a => ({ data: a.data, valor: a.operacao === 'venda' ? -a.valor : a.valor })),
+        ...aportesBitcoin.map(a => ({ data: a.data, valor: a.operacao === 'venda' ? -a.valor : a.valor })),
     ];
     if (!lista.length) return null;
     const meses = lista.map(a => mes(a.data));
@@ -395,6 +396,179 @@ export function resumoAnual(aportes, proventos, ano) {
         .filter(m => m.mes.startsWith(`${ano}-`) && m.isento && m.lucro > 0)
         .reduce((s, m) => s + m.lucro, 0));
     return { ano, bens, dividendos: somarPorTicker('dividendo'), jcp: somarPorTicker('jcp'), lucroIsento };
+}
+
+// ------------------------------------------------------------------
+// Bitcoin: investimento de oportunidade (estratégia em "Planejamento de vida").
+// aportes = [{ data, quantidade (BTC), valor (R$), operacao?: 'venda' }], valores positivos.
+// ------------------------------------------------------------------
+export const TETO_BITCOIN = 0.10;           // no máximo 10% do patrimônio, contando o bitcoin
+export const QUEDA_COMPRA = 0.5;            // comprar: 50% ou mais abaixo da máxima histórica (US$)
+export const QUEDA_COMPRA_MAIS = 0.5;       // comprar mais: preço médio × 0,5
+export const MULTIPLOS_VENDA = [2, 3, 4];   // vender 50% em +100%, +200% e +300% do preço médio
+export const LIMITE_ISENCAO_CRIPTO = 35000; // vendas de cripto no mês até R$ 35 mil: lucro isento
+export const ALIQUOTA_CRIPTO = 0.15;
+const RESIDUO_BTC = 1e-9;                   // abaixo disso, a quantidade é zero (arredondamento)
+
+// Compras e vendas em ordem de data, pelo custo médio (como nas ações).
+// etapa = vendas feitas depois da última compra (0 a 3: quantas vendas da escada já foram).
+// comprado / pago = soma de todas as compras (quantidade e R$), para o preço médio da estratégia.
+function percorrerBitcoin(aportes, ate) {
+    let quantidade = 0, investido = 0, liquido = 0, etapa = 0, comprado = 0, pago = 0;
+    const vendas = [];
+    const ordenados = [...aportes].filter(a => !ate || a.data <= ate).sort((x, y) => x.data.localeCompare(y.data));
+    for (const a of ordenados) {
+        if (a.operacao === 'venda') {
+            const vendida = Math.min(a.quantidade, quantidade);
+            const custoBaixado = quantidade > 0 ? investido * (vendida / quantidade) : 0;
+            vendas.push({ data: a.data, quantidade: vendida, valor: a.valor, lucro: a.valor - custoBaixado });
+            quantidade -= vendida;
+            investido -= custoBaixado;
+            if (quantidade < RESIDUO_BTC) { quantidade = 0; investido = 0; }
+            liquido -= a.valor;
+            etapa++;
+        } else {
+            quantidade += a.quantidade;
+            investido += a.valor;
+            liquido += a.valor;
+            comprado += a.quantidade;
+            pago += a.valor;
+            etapa = 0;
+        }
+    }
+    return { quantidade, investido, liquido, etapa, vendas, comprado, pago };
+}
+
+// Posição em bitcoin. preco = cotação em R$ (null: sem cotação).
+//   investido = custo do que sobrou (o da declaração); precoMedio = investido ÷ quantidade
+//   liquido   = dinheiro do bolso: compras − vendas
+//   precoMedioCompras = soma paga em todas as compras ÷ soma comprada: a base da estratégia
+//             (gatilhos de venda e de comprar mais). Só difere do precoMedio depois de
+//             vender e comprar de novo.
+export function carteiraBitcoin(aportes, preco = null) {
+    const r = percorrerBitcoin(aportes);
+    const temPreco = typeof preco === 'number' && preco > 0;
+    const atual = temPreco ? r.quantidade * preco : null;
+    return {
+        quantidade: r.quantidade,
+        investido: r.investido,
+        liquido: r.liquido,
+        precoMedio: r.quantidade > 0 ? r.investido / r.quantidade : null,
+        precoMedioCompras: r.quantidade > 0 && r.comprado > 0 ? r.pago / r.comprado : null,
+        etapa: Math.min(r.etapa, MULTIPLOS_VENDA.length),
+        lucroRealizado: r.vendas.reduce((s, v) => s + v.lucro, 0),
+        atual,
+        lucro: atual === null ? null : atual - r.investido,
+        lucroPct: atual === null || !r.investido ? null : (atual - r.investido) / r.investido,
+    };
+}
+
+// A estratégia aplicada à cotação de agora.
+// carteira = carteiraBitcoin(...); preco e precoUsd = cotação em R$ e em US$;
+// maximaUsd = máxima histórica em US$; patrimonio = patrimônio de hoje JÁ com o
+// bitcoin (null se falta alguma cotação).
+// Devolve:
+//   teto:     { limite, parte, cabe } (null sem patrimônio). cabe = quanto ainda dá
+//             para comprar até o bitcoin valer 10% do patrimônio (0 se já passou)
+//   gatilhos: régua, do preço mais alto para o mais baixo:
+//             [{ id, acao, preco, distancia (preco ÷ cotação − 1), estado: 'feito' | 'agora' | 'aguardando' | 'referencia' }]
+//   sinal:    { tipo: 'comprar' | 'vender' | 'aguardar', gatilho (id ou null), valor, quantidade, motivo }
+//             motivo, no aguardar: 'longe' | 'teto-cheio' | 'fim-das-vendas'
+export function estrategiaBitcoin({ carteira, preco, precoUsd, maximaUsd, patrimonio = null }) {
+    const valorBtc = carteira.quantidade * preco;
+    const teto = typeof patrimonio === 'number' && patrimonio > 0 ? (() => {
+        const limite = TETO_BITCOIN * patrimonio;
+        return { limite, parte: valorBtc / patrimonio, cabe: Math.max(0, limite - valorBtc) };
+    })() : null;
+    const cabe = teto ? teto.cabe : null; // null: não dá para saber quanto
+    const temEspaco = cabe === null || cabe > 0.005;
+    const g = (id, acao, p, estado) => ({ id, acao, preco: p, distancia: p / preco - 1, estado });
+    const gatilhos = [];
+    let sinal;
+
+    if (!(carteira.quantidade > 0)) {
+        const compra = maximaUsd * (1 - QUEDA_COMPRA) * (preco / precoUsd); // em R$, pelo dólar de hoje
+        const chegou = preco <= compra;
+        gatilhos.push(g('compra', 'comprar', compra, chegou ? 'agora' : 'aguardando'));
+        sinal = chegou && temEspaco ? { tipo: 'comprar', gatilho: 'compra', valor: cabe }
+            : { tipo: 'aguardar', gatilho: chegou ? 'compra' : null, motivo: chegou ? 'teto-cheio' : 'longe' };
+    } else {
+        const pm = carteira.precoMedioCompras, etapa = carteira.etapa;
+        MULTIPLOS_VENDA.forEach((m, i) => {
+            const p = pm * m;
+            gatilhos.push(g(`venda${i + 1}`, 'vender', p, i < etapa ? 'feito' : i === etapa && preco >= p ? 'agora' : 'aguardando'));
+        });
+        if (etapa === 0) {
+            gatilhos.push(g('base', 'referencia', pm, 'referencia'));
+            gatilhos.push(g('mais', 'comprar', pm * QUEDA_COMPRA_MAIS, preco <= pm * QUEDA_COMPRA_MAIS ? 'agora' : 'aguardando'));
+        } else {
+            gatilhos.push(g('base', 'comprar', pm, preco <= pm ? 'agora' : 'aguardando'));
+        }
+        const venda = gatilhos.find(x => x.acao === 'vender' && x.estado === 'agora');
+        const compra = gatilhos.find(x => x.acao === 'comprar' && x.estado === 'agora');
+        if (venda) {
+            const quantidade = carteira.quantidade / 2;
+            sinal = { tipo: 'vender', gatilho: venda.id, quantidade, valor: quantidade * preco };
+        } else if (compra && temEspaco) {
+            sinal = { tipo: 'comprar', gatilho: compra.id, valor: cabe };
+        } else {
+            sinal = { tipo: 'aguardar', gatilho: compra ? compra.id : null,
+                motivo: compra ? 'teto-cheio' : etapa >= MULTIPLOS_VENDA.length ? 'fim-das-vendas' : 'longe' };
+        }
+    }
+    gatilhos.sort((a, b) => b.preco - a.preco);
+    return { teto, gatilhos, sinal };
+}
+
+// Apuração do bitcoin mês a mês (só os meses com venda):
+// - vendas do mês até R$ 35 mil: lucro isento;
+// - acima disso: 15% sobre o lucro do mês (prejuízo não abate lucro de outro mês);
+// - DARF abaixo de R$ 10 não se paga: fica para o mês seguinte.
+// Prazo do DARF: último dia útil do mês seguinte.
+export function apuracaoBitcoin(aportes) {
+    const meses = new Map();
+    for (const v of percorrerBitcoin(aportes).vendas) {
+        const mes = v.data.slice(0, 7);
+        const m = meses.get(mes) || { mes, vendas: 0, lucro: 0 };
+        m.vendas += v.valor;
+        m.lucro += v.lucro;
+        meses.set(mes, m);
+    }
+    let pendente = 0;
+    return [...meses.values()].sort((x, y) => x.mes.localeCompare(y.mes)).map(m => {
+        const lucro = centavos(m.lucro);
+        const isento = m.vendas <= LIMITE_ISENCAO_CRIPTO;
+        const imposto = !isento && lucro > 0 ? centavos(lucro * ALIQUOTA_CRIPTO) : 0;
+        const total = centavos(pendente + imposto);
+        const darf = total >= DARF_MINIMO ? total : 0;
+        pendente = darf ? 0 : total;
+        const [ano, mes] = m.mes.split('-').map(Number);
+        return {
+            mes: m.mes, vendas: centavos(m.vendas), lucro, isento, imposto, darf, pendente,
+            prazo: darf ? ultimoDiaUtil(mes === 12 ? ano + 1 : ano, mes === 12 ? 1 : mes + 1) : null,
+        };
+    });
+}
+
+// Soma das vendas de um mês (aaaa-mm), para o aviso do limite de isenção
+export function vendasBitcoinNoMes(aportes, mes) {
+    return centavos(aportes.filter(a => a.operacao === 'venda' && a.data.startsWith(`${mes}-`)).reduce((s, a) => s + a.valor, 0));
+}
+
+// Anos com alguma compra ou venda, do mais recente para o mais antigo
+export function anosBitcoin(aportes) {
+    return [...new Set(aportes.map(a => Number(a.data.slice(0, 4))))].sort((a, b) => b - a);
+}
+
+// Declaração de um ano: custo em 31/12 do ano anterior e do ano (Bens e Direitos)
+// e o lucro dos meses isentos (Rendimentos Isentos).
+export function resumoAnualBitcoin(aportes, ano) {
+    const antes = percorrerBitcoin(aportes, `${ano - 1}-12-31`);
+    const fim = percorrerBitcoin(aportes, `${ano}-12-31`);
+    const lucroIsento = centavos(apuracaoBitcoin(aportes)
+        .filter(m => m.mes.startsWith(`${ano}-`) && m.isento && m.lucro > 0)
+        .reduce((s, m) => s + m.lucro, 0));
+    return { ano, anterior: centavos(antes.investido), atual: centavos(fim.investido), quantidade: fim.quantidade, lucroIsento };
 }
 
 // ------------------------------------------------------------------

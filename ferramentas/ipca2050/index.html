@@ -247,7 +247,7 @@
         .tabela-fiis tr.selecionada td { background: rgba(57, 135, 229, 0.12); }
         .tabela-fiis .ticker button { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
         .detalhe-fii { margin: 18px 0 8px; }
-        :root { --cor-ipca: #3987e5; --cor-fii: #199e70; --cor-acoes: #d95f02; }
+        :root { --cor-ipca: #3987e5; --cor-fii: #199e70; --cor-acoes: #d95f02; --cor-bitcoin: #e0b000; }
 
         /* Preços de referência */
         .precos-sub { font-size: 0.72rem; color: var(--texto-3); margin: -4px 0 8px; }
@@ -303,6 +303,32 @@
         .tabela-acoes .ticker { font-weight: 600; }
         .tabela-acoes td .pct-lucro { display: block; font-size: 0.72rem; }
         .tabela-acoes .vazio { text-align: left; color: var(--texto-3); white-space: normal; }
+        /* Bitcoin: sinal, régua dos gatilhos e teto */
+        .sinal-btc { border-left: 4px solid var(--cor-bitcoin); padding: 2px 0 2px 12px; }
+        .sinal-btc .titulo-sinal { font-size: 1.25rem; font-weight: 600; }
+        .sinal-btc p { font-size: 0.85rem; color: var(--texto-2); margin-top: 4px; }
+        .sinal-btc p strong { color: var(--texto); font-variant-numeric: tabular-nums; }
+        .nota-btc { font-size: 0.75rem; color: var(--texto-3); margin-top: 10px; }
+        .regua { list-style: none; }
+        .regua li {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline;
+            padding: 7px 0; border-top: 1px solid var(--borda); font-size: 0.85rem;
+        }
+        .regua li:first-child { border-top: 0; }
+        .regua .acao-gatilho { color: var(--texto); }
+        .regua .preco-gatilho { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+        .regua .estado-gatilho { grid-column: 1 / -1; font-size: 0.75rem; color: var(--texto-3); }
+        .regua li.feito .acao-gatilho, .regua li.feito .preco-gatilho { color: var(--texto-3); text-decoration: line-through; }
+        .regua li.agora .estado-gatilho { color: var(--texto); font-weight: 600; }
+        .regua li.cotacao-agora { background: var(--cartao-2); border-radius: 6px; padding: 7px 8px; border-top-color: transparent; }
+        .regua li.cotacao-agora + li { border-top-color: transparent; }
+        .regua li.cotacao-agora .acao-gatilho { font-weight: 600; }
+        .teto-btc { font-size: 0.85rem; color: var(--texto-2); }
+        .teto-btc strong { color: var(--texto); font-variant-numeric: tabular-nums; }
+        .teto-btc p + p { margin-top: 4px; }
+        .grafico .linha-gatilho { stroke: var(--texto-3); stroke-width: 1; }
+        .grafico .linha-gatilho.pm { stroke: var(--texto-2); }
+        .grafico .rotulo-gatilho { font-size: 10px; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
         /* SimAp: simular um aporte numa ação */
         .simap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
         .simap .sobra { display: block; font-size: 0.72rem; color: var(--texto-3); }
@@ -530,6 +556,7 @@
             <button type="button" class="aba" role="tab" id="abaIpca" aria-controls="painelIpca" aria-selected="false" tabindex="-1">Tesouro IPCA+ 2050</button>
             <button type="button" class="aba" role="tab" id="abaFii" aria-controls="painelFii" aria-selected="false" tabindex="-1">FII</button>
             <button type="button" class="aba" role="tab" id="abaAcoes" aria-controls="painelAcoes" aria-selected="false" tabindex="-1">Ações</button>
+            <button type="button" class="aba" role="tab" id="abaBitcoin" aria-controls="painelBitcoin" aria-selected="false" tabindex="-1">Bitcoin</button>
         </nav>
 
         <!-- Panorama -->
@@ -596,7 +623,8 @@
                 <div class="manual-corpo">
                     <p class="resumo"><strong>Tesouro IPCA+</strong> (ficar com o título até 2050): 15% de IR sobre o lucro e 0,20% ao ano de custódia, descontados automaticamente. Você não calcula nem paga nada, e o simulador já desconta os dois.<br>
                     <strong>FIIs</strong> (comprar, reinvestir e nunca vender): o imposto na prática é zero. Só pagaria se um dia vendesse cotas com lucro.<br>
-                    <strong>Ações:</strong> venda de até R$ 20 mil no mês é isenta de IR.</p>
+                    <strong>Ações:</strong> venda de até R$ 20 mil no mês é isenta de IR.<br>
+                    <strong>Bitcoin:</strong> vendas de cripto de até R$ 35 mil no mês são isentas de IR.</p>
 
                     <details class="assunto">
                         <summary>Imposto de renda</summary>
@@ -638,6 +666,13 @@
                                 <li><strong>Venda:</strong> se o total vendido no mês for até R$ 20 mil, o lucro é isento. Acima disso, paga 15% sobre o lucro, descontado o prejuízo guardado de meses anteriores.</li>
                                 <li><strong>Dividendos:</strong> isentos.</li>
                                 <li><strong>JCP:</strong> 15% de IR descontado na fonte. O valor que cai na conta já vem líquido.</li>
+                            </ul>
+
+                            <h4>Bitcoin</h4>
+                            <ul>
+                                <li><strong>Venda:</strong> se o total vendido no mês for até R$ 35 mil, o lucro é isento. O limite soma as vendas de todas as criptos, em todas as corretoras; o site só conhece o bitcoin registrado no Notion.</li>
+                                <li>Acima de R$ 35 mil no mês: 15% sobre o lucro das vendas do mês. O lucro é calculado pelo preço médio, como nas ações.</li>
+                                <li>O prejuízo de um mês não abate o lucro de outro mês.</li>
                             </ul>
                         </div>
                     </details>
@@ -687,6 +722,13 @@
 
                             <h4>Ações</h4>
                             <div id="darfAcoes"></div>
+
+                            <h4>Bitcoin</h4>
+                            <ul>
+                                <li><strong>Você mesmo calcula e paga</strong>, por DARF, até o último dia útil do mês seguinte à venda. O código do DARF é o 1897, criado pela Receita em 30/04/2026 só para cripto (antes se usava o 4600). Confira no site da Receita antes de pagar.</li>
+                                <li>DARF abaixo de R$ 10 não se paga: o valor acumula para o mês seguinte.</li>
+                            </ul>
+                            <div id="darfBitcoin"></div>
                         </div>
                     </details>
 
@@ -708,6 +750,10 @@
 
                             <h4>Ações</h4>
                             <div id="declaracaoAcoes"></div>
+
+                            <h4>Bitcoin</h4>
+                            <p>A Receita pede declarar quando o custo de aquisição chega a R$ 5.000. Abaixo disso, declarar é opcional.</p>
+                            <div id="declaracaoBitcoin"></div>
                         </div>
                     </details>
                 </div>
@@ -996,6 +1042,96 @@
 
         </section>
 
+        <section id="painelBitcoin" role="tabpanel" aria-labelledby="abaBitcoin" hidden>
+            <!-- O que fazer agora, pela estratégia -->
+            <div class="cartao">
+                <div class="cabecalho">
+                    <h2>O que fazer agora</h2>
+                    <div class="ajuda-envoltorio"><button type="button" class="ajuda-botao" aria-expanded="false" aria-controls="ajudaSinalBtc" aria-label="Como o sinal é decidido">?</button><div class="ajuda" id="ajudaSinalBtc" hidden><ul>
+                        <li><strong>Comprar:</strong> sem bitcoin na carteira, quando a cotação está 50% ou mais abaixo da máxima histórica, medida em dólar.</li>
+                        <li><strong>Comprar mais:</strong> depois de comprar, só se cair mais 50% em relação ao seu preço médio.</li>
+                        <li><strong>Vender:</strong> 50% dos bitcoins quando a cotação chega a +100% do preço médio (o dobro). Depois, 50% do que restou em +200% e de novo em +300%.</li>
+                        <li><strong>Voltar à base:</strong> depois de alguma venda, quando a cotação volta ao preço médio, compra de novo até completar o teto de 10%.</li>
+                        <li>Toda compra vai no máximo até o teto: o bitcoin valer 10% do patrimônio, já contando ele.</li>
+                        <li><strong>Preço médio</strong> aqui é o de todas as compras: total pago ÷ total de bitcoins comprados. Ele só fica diferente do preço médio da tabela (o da declaração) depois de vender e comprar de novo.</li>
+                        <li>O site sabe quais vendas já foram feitas pelo Notion: conta as vendas registradas depois da última compra.</li>
+                    </ul></div></div>
+                </div>
+                <div class="sinal-btc" id="sinalBtc" role="status"></div>
+                <p class="nota-btc">Os gatilhos usam o preço de mercado (CoinGecko). No app do Nubank, a compra sai um pouco mais cara e a venda um pouco mais barata: em 05/12/2026, num dia agitado, a diferença entre os dois chegou a uns 4,3%. Confira o preço do app antes de comprar ou vender.</p>
+            </div>
+
+            <!-- Régua dos gatilhos -->
+            <div class="cartao">
+                <div class="cabecalho"><h2>Gatilhos</h2></div>
+                <ul class="regua" id="reguaBtc"></ul>
+            </div>
+
+            <!-- Teto de 10% do patrimônio -->
+            <div class="cartao">
+                <div class="cabecalho">
+                    <h2>Teto de 10%</h2>
+                    <div class="ajuda-envoltorio"><button type="button" class="ajuda-botao" aria-expanded="false" aria-controls="ajudaTetoBtc" aria-label="Como é o teto">?</button><div class="ajuda" id="ajudaTetoBtc" hidden><ul>
+                        <li>O bitcoin pode valer no máximo 10% do patrimônio, já contando ele, pelo valor de mercado. Não é tirar 10% do patrimônio: é o limite do quanto você pode ter em bitcoin.</li>
+                        <li>Patrimônio = o Patrimônio hoje do Panorama: Tesouro IPCA+, FIIs, ações e bitcoin. A renda fixa das caixinhas não entra.</li>
+                        <li>Ainda cabe = 10% do patrimônio − o valor de hoje do seu bitcoin.</li>
+                    </ul></div></div>
+                </div>
+                <div class="teto-btc" id="tetoBtc"></div>
+            </div>
+
+            <!-- Posição: como nas ações -->
+            <div class="cartao">
+                <div class="hoje">
+                    <div class="metrica">
+                        <div class="rotulo-metrica">Aportado em bitcoin <span class="ajuda-envoltorio"><button type="button" class="ajuda-botao pequeno" aria-expanded="false" aria-controls="ajudaBtcAportado" aria-label="O que é o aportado em bitcoin">?</button><span class="ajuda" id="ajudaBtcAportado" hidden><ul>
+                            <li><strong>Aportado:</strong> o que saiu do seu bolso e continua em bitcoin: compras − vendas.</li>
+                            <li><strong>Custo na declaração:</strong> o custo dos bitcoins que você tem hoje (quantidade × preço médio). É o valor que vai em Bens e Direitos. Uma venda tira do custo a quantidade vendida × o preço médio, sem mudar o preço médio.</li>
+                            <li>No Panorama, o Aportado entra no Total aportado e o Valor atual entra no Patrimônio hoje. O bitcoin não entra na Projeção, porque o site não prevê cotação.</li>
+                        </ul></span></span></div>
+                        <div class="valor" id="btcAportado">—</div>
+                        <div class="detalhe" id="btcParte"></div>
+                        <div class="detalhe" id="btcCusto"></div>
+                    </div>
+                    <div class="metrica">
+                        <div class="rotulo-metrica">Valor atual <span class="ajuda-envoltorio"><button type="button" class="ajuda-botao pequeno" aria-expanded="false" aria-controls="ajudaBtcAtual" aria-label="O que é o valor atual">?</button><span class="ajuda" id="ajudaBtcAtual" hidden><ul>
+                            <li>Quantidade × a cotação da CoinGecko, em reais. É o preço de mercado, não o do app.</li>
+                            <li>A cotação é buscada ao abrir a página ou ao tocar no botão de atualizar.</li>
+                            <li>Embaixo: o lucro ou prejuízo dos bitcoins que você tem, sobre o custo na declaração, e o lucro das vendas, pelo preço médio.</li>
+                        </ul></span></span></div>
+                        <div class="valor" id="btcAtual">—</div>
+                        <div class="detalhe" id="btcLucro"></div>
+                        <div class="detalhe" id="btcVendas"></div>
+                    </div>
+                </div>
+                <div class="hora-cotacao" id="linhaCotacaoBtc">
+                    <button type="button" class="botao-atualizar" id="atualizarBtc" aria-label="Atualizar cotação do bitcoin" title="Atualizar cotação">
+                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+                    </button>
+                    <span id="textoCotacaoBtc"></span>
+                </div>
+            </div>
+
+            <div class="cartao">
+                <div class="rolagem">
+                <table class="tabela tabela-acoes">
+                    <thead>
+                        <tr>
+                            <th scope="col">Ativo</th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Preço médio" data-ajuda="Quanto você pagou, em média, por 1 bitcoin: custo ÷ quantidade. Uma venda não muda o preço médio. É o da declaração. Os gatilhos usam a média de todas as compras, que só fica diferente depois de vender e comprar de novo.">Preço médio</button></th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Cotação" data-ajuda="Preço de 1 bitcoin em reais na CoinGecko (preço de mercado). No app do Nubank, a compra sai um pouco acima e a venda um pouco abaixo.">Cotação</button></th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Qtd." data-ajuda="Quantos bitcoins você tem hoje: compras − vendas, com até 8 casas decimais.">Qtd.</button></th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Custo na declaração" data-ajuda="Quantidade × preço médio. É o valor que vai em Bens e Direitos na declaração.">Custo na declaração</button></th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Atual" data-ajuda="Quanto os seus bitcoins valem hoje: quantidade × cotação.">Atual</button></th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Resultado" data-ajuda="Valorização dos bitcoins que você tem: Atual − Custo na declaração, em R$ e em %. Não inclui o lucro das vendas.">Resultado</button></th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpoBtc"></tbody>
+                </table>
+                </div>
+            </div>
+        </section>
+
         <!-- Token da brapi.dev, para as cotações (janela) -->
         <dialog id="janelaSimAp" aria-labelledby="tituloSimAp">
             <form id="formSimAp" method="dialog" novalidate>
@@ -1135,7 +1271,8 @@
 // juntar o index.html novo com o módulo antigo do cache e travar em "Carregando…"
 import { simular, simularFii, fiiPorAno, hojeLocal, aporteParaMeta, primeiraData, deflator, mediasMensais, tickerCotacao, carteiraAcoes,
     analiseRebalanceamento, sugerirRebalanceamento, passosRebalanceamento, caixaRebalanceamento, comprasComAporte,
-    resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo } from './calculo.js?v=18';
+    resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo,
+    carteiraBitcoin, estrategiaBitcoin, apuracaoBitcoin, resumoAnualBitcoin, anosBitcoin, vendasBitcoinNoMes, LIMITE_ISENCAO_CRIPTO } from './calculo.js?v=19';
 import * as cripto from './cripto.js?v=18';
 
 const $ = id => document.getElementById(id);
@@ -1163,7 +1300,7 @@ const pct = v => (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, m
 const dataBr = iso => iso.split('-').reverse().join('/');
 
 let config = null, keys = null, dados = null, precos = null;
-let chavePrivada = null, aportes = [], aportesFii = [], aportesAcoes = [], proventosAcoes = [], ultimoResultado = null;
+let chavePrivada = null, aportes = [], aportesFii = [], aportesAcoes = [], proventosAcoes = [], aportesBitcoin = [], ultimoResultado = null;
 // ações: cotações da última busca (por ticker sem o F) e estado da busca
 let cotacoes = {}, horaCotacao = null;
 let historicos = {}; // por ticker da cotação: { atual, pontos (3 meses de pregões), dia, ano }
@@ -1233,6 +1370,8 @@ async function abrirComChave(chave, lembrada) {
                     || ![undefined, 'venda'].includes(a.operacao) || ![undefined, 'rendimento'].includes(a.origem)) throw new Error('payload');
             } else if (a.tipo === 'provento') {
                 if (!/^[A-Z][A-Z0-9]{3}\d{1,2}F?$/.test(a.ticker) || !['dividendo', 'jcp'].includes(a.provento) || !(a.valor > 0)) throw new Error('payload');
+            } else if (a.tipo === 'bitcoin') {
+                if (!(a.quantidade > 0) || !isFinite(a.quantidade) || !(a.valor > 0) || ![undefined, 'venda'].includes(a.operacao)) throw new Error('payload');
             } else if (a.tipo === 'fii') {
                 if (!(a.cotas > 0) || !(a.preco > 0) || ![undefined, 'rendimento'].includes(a.origem)
                     || (a.ticker !== undefined && !/^[A-Z]{4}\d{2}$/.test(a.ticker))) throw new Error('payload');
@@ -1252,6 +1391,7 @@ async function abrirComChave(chave, lembrada) {
     aportesFii = lidos.filter(a => a.tipo === 'fii');
     aportesAcoes = lidos.filter(a => a.tipo === 'acao');
     proventosAcoes = lidos.filter(a => a.tipo === 'provento');
+    aportesBitcoin = lidos.filter(a => a.tipo === 'bitcoin');
     $('avisoSimulador').hidden = falhas === 0;
     $('avisoSimulador').textContent = falhas ? `${falhas} entrada(s) do data.json não puderam ser decifradas e ficaram fora da conta.` : '';
     abrirSimulador();
@@ -1360,8 +1500,13 @@ $('botaoEsquecer').addEventListener('click', async () => {
     aportesFii = [];
     aportesAcoes = [];
     proventosAcoes = [];
+    aportesBitcoin = [];
     cotacoes = {};
     historicos = {};
+    bitcoin = null;
+    estadoBitcoin = 'nada';
+    historicoBtc = {};
+    ultimaEstrategia = null;
     if ($('janelaCotacao').open) $('janelaCotacao').close();
     modoTeste = null;
     simAp = null;
@@ -1421,12 +1566,13 @@ function abrirSimulador() {
     selecionarAba($(aba) && $(aba).getAttribute('role') === 'tab' ? aba : 'abaPanorama', false);
     recalcular();
     buscarCotacoes();
+    buscarBitcoin();
 }
 
 // ------------------------------------------------------------------ //
 // Abas, ajuda (?) e janela de preços
 // ------------------------------------------------------------------ //
-const ABAS = ['abaPanorama', 'abaIpca', 'abaFii', 'abaAcoes'];
+const ABAS = ['abaPanorama', 'abaIpca', 'abaFii', 'abaAcoes', 'abaBitcoin'];
 
 $('abrirFiis').addEventListener('click', () => {
     const abrir = $('abrirFiis').getAttribute('aria-expanded') !== 'true';
@@ -1442,6 +1588,7 @@ function selecionarAba(id, focar = true) {
         $($(outra).getAttribute('aria-controls')).hidden = !ativa;
     }
     if (focar) $(id).focus();
+    $(id).scrollIntoView({ block: 'nearest', inline: 'nearest' }); // na tela estreita, a barra de abas rola até a aba aberta
     fecharAjudas();
     try { localStorage.setItem(CHAVE_ABA, id); } catch { /* sem storage */ }
 }
@@ -1904,6 +2051,7 @@ for (const b of document.querySelectorAll('#janelaCotacao [data-periodo]')) {
 }
 
 function mostrarCotacao() {
+    if (cotacaoAberta && cotacaoAberta.chave === 'BTC') return mostrarCotacaoBtc();
     const a = cotacaoAberta, h = a && historicos[a.chave];
     if (!h) return;
     for (const b of document.querySelectorAll('#janelaCotacao [data-periodo]')) b.setAttribute('aria-pressed', String(b.dataset.periodo === a.periodo));
@@ -1961,18 +2109,23 @@ const SERIES_COT = [
     { chave: 'minima', nome: 'Mínima do dia', cor: 'var(--serie-min)' },
 ];
 
-function desenharCotacao(resumo, nome, quando) {
+// op (opcional, usado pelo bitcoin): series, fmtY (eixo Y), fmtX (eixo X), fmtDica (data na dica),
+// aria (descrição), incluir (valores que a escala precisa mostrar), linhas ([{ valor, texto, pm }]).
+function desenharCotacao(resumo, nome, quando, op = {}) {
+    const series = op.series || SERIES_COT;
+    const fmtY = op.fmtY || (v => brl.format(v));
+    const fmtX = op.fmtX || dataPregao;
     const svg = $('svgCot');
     const largura = Math.max(260, $('graficoCot').clientWidth);
     const altura = 220;
     const m = { esq: 64, dir: 14, topo: 22, base: 36 };
     svg.setAttribute('viewBox', `0 0 ${largura} ${altura}`);
     svg.setAttribute('height', altura);
-    svg.setAttribute('aria-label', `Máximas e mínimas de cada pregão de ${nome} ${quando}. Mínima ${brl.format(resumo.minima.valor)}, máxima ${brl.format(resumo.maxima.valor)}. Use as setas para percorrer os dias.`);
+    svg.setAttribute('aria-label', op.aria || `Máximas e mínimas de cada pregão de ${nome} ${quando}. Mínima ${brl.format(resumo.minima.valor)}, máxima ${brl.format(resumo.maxima.valor)}. Use as setas para percorrer os dias.`);
     svg.replaceChildren();
     $('dicaCot').hidden = true;
 
-    $('legendaCot').replaceChildren(...SERIES_COT.map(s => {
+    $('legendaCot').replaceChildren(...series.map(s => {
         const li = document.createElement('li');
         const chave = el('svg', { width: 18, height: 8, 'aria-hidden': 'true' });
         el('line', { x1: 0, x2: 18, y1: 4, y2: 4, stroke: s.cor, 'stroke-width': 2 }, chave);
@@ -1981,8 +2134,9 @@ function desenharCotacao(resumo, nome, quando) {
     }));
 
     const pontos = resumo.pontos;
-    const folga = (resumo.maxima.valor - resumo.minima.valor) * 0.08 || resumo.maxima.valor * 0.01;
-    const yMin = resumo.minima.valor - folga, yMax = resumo.maxima.valor + folga;
+    const baixo = Math.min(resumo.minima.valor, ...(op.incluir || [])), alto = Math.max(resumo.maxima.valor, ...(op.incluir || []));
+    const folga = (alto - baixo) * 0.08 || alto * 0.01;
+    const yMin = baixo - folga, yMax = alto + folga;
     const x0 = pontos[0].t, x1 = pontos.at(-1).t;
     const px = t => (x1 === x0 ? (m.esq + largura - m.dir) / 2 : m.esq + (t - x0) / (x1 - x0) * (largura - m.esq - m.dir));
     const py = v => altura - m.base - (v - yMin) / (yMax - yMin) * (altura - m.topo - m.base);
@@ -1991,17 +2145,24 @@ function desenharCotacao(resumo, nome, quando) {
     for (let i = 0; i <= 3; i++) {
         const v = yMin + (yMax - yMin) * i / 3, y = py(v);
         el('line', { class: 'grade', x1: m.esq, x2: largura - m.dir, y1: y, y2: y }, svg);
-        el('text', { class: 'eixo', x: m.esq - 6, y: y + 3, 'text-anchor': 'end' }, svg).textContent = brl.format(v);
+        el('text', { class: 'eixo', x: m.esq - 6, y: y + 3, 'text-anchor': 'end' }, svg).textContent = fmtY(v);
+    }
+    // linhas dos gatilhos (bitcoin): só as que cabem na escala
+    for (const l of op.linhas || []) {
+        if (l.valor < yMin || l.valor > yMax) continue;
+        const y = py(l.valor);
+        el('line', { class: 'linha-gatilho' + (l.pm ? ' pm' : ''), x1: m.esq, x2: largura - m.dir, y1: y, y2: y }, svg);
+        el('text', { class: 'rotulo-gatilho', x: m.esq + 4, y: y - 4 }, svg).textContent = l.texto;
     }
     // eixo X: primeiro, meio e último pregão
     const indicesX = [...new Set([0, Math.floor((pontos.length - 1) / 2), pontos.length - 1])];
     for (const i of indicesX) {
         const ancora = i === 0 && indicesX.length > 1 ? 'start' : i === pontos.length - 1 && indicesX.length > 1 ? 'end' : 'middle';
-        el('text', { class: 'eixo', x: px(pontos[i].t), y: altura - 6, 'text-anchor': ancora }, svg).textContent = dataPregao(pontos[i].t);
+        el('text', { class: 'eixo', x: px(pontos[i].t), y: altura - 6, 'text-anchor': ancora }, svg).textContent = fmtX(pontos[i].t);
     }
 
     // linhas (com um pregão só, um ponto de cada)
-    for (const s of SERIES_COT) {
+    for (const s of series) {
         if (pontos.length > 1) {
             const d = pontos.map((p, i) => `${i ? 'L' : 'M'}${px(p.t).toFixed(1)},${py(p[s.chave]).toFixed(1)}`).join('');
             el('path', { d, fill: 'none', stroke: s.cor, 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
@@ -2022,9 +2183,10 @@ function desenharCotacao(resumo, nome, quando) {
 
     // camada de interação
     const cursor = el('line', { x1: 0, x2: 0, y1: m.topo, y2: altura - m.base, stroke: 'var(--texto-3)', 'stroke-width': 1, visibility: 'hidden' }, svg);
-    const marcadores = SERIES_COT.map(s => el('circle', { r: 4, fill: s.cor, stroke: 'var(--cartao)', 'stroke-width': 2, visibility: 'hidden' }, svg));
+    const marcadores = series.map(s => el('circle', { r: 4, fill: s.cor, stroke: 'var(--cartao)', 'stroke-width': 2, visibility: 'hidden' }, svg));
     el('rect', { x: m.esq, y: 0, width: largura - m.esq - m.dir, height: altura, fill: 'transparent' }, svg);
-    estadoCot = { pontos, px, py, cursor, marcadores, largura, indice: null };
+    const fmtDica = op.fmtDica || (t => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }));
+    estadoCot = { pontos, px, py, cursor, marcadores, largura, indice: null, series, fmtDica };
 }
 
 function mostrarPontoCot(indice) {
@@ -2037,7 +2199,7 @@ function mostrarPontoCot(indice) {
     g.cursor.setAttribute('x1', x);
     g.cursor.setAttribute('x2', x);
     g.cursor.setAttribute('visibility', 'visible');
-    SERIES_COT.forEach((s, i) => {
+    g.series.forEach((s, i) => {
         g.marcadores[i].setAttribute('cx', x);
         g.marcadores[i].setAttribute('cy', g.py(p[s.chave]));
         g.marcadores[i].setAttribute('visibility', 'visible');
@@ -2045,8 +2207,8 @@ function mostrarPontoCot(indice) {
     const dica = $('dicaCot');
     const titulo = document.createElement('div');
     titulo.className = 'data';
-    titulo.textContent = new Date(p.t).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-    dica.replaceChildren(titulo, ...SERIES_COT.map(s => {
+    titulo.textContent = g.fmtDica(p.t);
+    dica.replaceChildren(titulo, ...g.series.map(s => {
         const linha = document.createElement('div');
         linha.className = 'linha';
         const chave = el('svg', { width: 12, height: 6, 'aria-hidden': 'true' });
@@ -2207,6 +2369,342 @@ function mostrarAcoes() {
         return tr;
     }));
     mostrarRebalanceamento(t, rb);
+}
+
+// ------------------------------------------------------------------ //
+// Bitcoin: cotação da CoinGecko (sem chave), estratégia de oportunidade,
+// posição, gráfico e impostos.
+// ------------------------------------------------------------------ //
+const URL_COINGECKO = 'https://api.coingecko.com/api/v3';
+let bitcoin = null;          // { preco (R$), precoUsd, maximaUsd, maximaData, hora }
+let estadoBitcoin = 'nada';  // nada | buscando | ok | erro
+let historicoBtc = {};       // por período do gráfico: { pontos, inicio }
+let ultimaEstrategia = null; // a última estrategiaBitcoin(), para as linhas do gráfico
+const btcQtd = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 8, maximumFractionDigits: 8 });
+const usd = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const pctSinal = v => `${v >= 0 ? '+' : '−'}${pct(Math.abs(v))}`;
+
+async function buscarBitcoin() {
+    estadoBitcoin = 'buscando';
+    mostrarHoje();
+    try {
+        const r = await fetch(`${URL_COINGECKO}/coins/bitcoin?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false`, { cache: 'no-store' });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const j = await r.json(), md = j.market_data || {};
+        const n = v => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null);
+        const b = {
+            preco: n(md.current_price && md.current_price.brl), precoUsd: n(md.current_price && md.current_price.usd),
+            maximaUsd: n(md.ath && md.ath.usd), maximaData: (md.ath_date && md.ath_date.usd) || null,
+            hora: new Date(md.last_updated || j.last_updated || Date.now()),
+        };
+        if (!b.preco || !b.precoUsd || !b.maximaUsd) throw new Error('sem cotação');
+        if (!chavePrivada) return; // a página foi trancada no meio
+        bitcoin = b;
+        historicoBtc = {};
+        estadoBitcoin = 'ok';
+    } catch {
+        if (!chavePrivada) return;
+        estadoBitcoin = 'erro';
+    }
+    mostrarHoje();
+}
+$('atualizarBtc').addEventListener('click', buscarBitcoin);
+
+// Chamada pelo Hoje do Panorama, que já tem o patrimônio de hoje (null: falta cotação)
+function mostrarBitcoin(patrimonio) {
+    const c = carteiraBitcoin(aportesBitcoin, bitcoin ? bitcoin.preco : null);
+    const tem = aportesBitcoin.length > 0, temBtc = c.quantidade > 0;
+    $('btcAportado').textContent = tem ? brl.format(c.liquido) : '—';
+    $('btcCusto').textContent = tem ? `Custo na declaração: ${brl.format(c.investido)}` : '';
+    $('btcAtual').textContent = tem && c.atual !== null ? brl.format(c.atual) : '—';
+    if (temBtc && c.atual !== null) $('btcLucro').replaceChildren(variacaoEl(c.lucro, c.lucroPct), ' sobre o custo');
+    else $('btcLucro').replaceChildren();
+    $('btcVendas').textContent = tem ? `Lucro das vendas: ${brl.format(c.lucroRealizado)}` : '';
+
+    const hora = bitcoin ? `Cotação de ${bitcoin.hora.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${bitcoin.hora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} (CoinGecko)` : '';
+    $('textoCotacaoBtc').textContent = {
+        nada: '', buscando: 'Buscando a cotação…', ok: hora,
+        erro: 'Não consegui buscar a cotação agora (sem internet ou limite da CoinGecko).' + (bitcoin ? ` Valendo a anterior: ${hora}.` : ''),
+    }[estadoBitcoin];
+    $('linhaCotacaoBtc').classList.toggle('erro', estadoBitcoin === 'erro');
+    $('atualizarBtc').disabled = estadoBitcoin === 'buscando';
+
+    // tabela: sempre uma linha, para o ícone do gráfico aparecer mesmo sem bitcoin
+    let resultado = '—';
+    if (temBtc && c.lucro !== null) {
+        resultado = document.createElement('span');
+        const pctEl = document.createElement('span');
+        pctEl.className = 'pct-lucro variacao ' + (c.lucro >= 0 ? 'ganho' : 'perda');
+        pctEl.textContent = pctSinal(c.lucroPct);
+        resultado.append(valorComSinal(c.lucro), pctEl);
+    }
+    const linha = linhaTabela([
+        ['Bitcoin', 'ticker'],
+        [temBtc ? brl.format(c.precoMedio) : '—'],
+        [bitcoin ? brl.format(bitcoin.preco) : '—'],
+        [btcQtd.format(c.quantidade)],
+        [brl.format(c.investido)],
+        [temBtc && c.atual !== null ? brl.format(c.atual) : '—', 'destaque'],
+        [resultado],
+    ]);
+    if (bitcoin) linha.firstChild.append(botaoGraficoBtc());
+    $('corpoBtc').replaceChildren(linha);
+
+    mostrarEstrategia(c, patrimonio);
+    mostrarImpostosBitcoin();
+}
+
+function botaoGraficoBtc() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'botao-grafico';
+    b.innerHTML = ICONE_GRAFICO;
+    b.setAttribute('aria-label', 'Ver gráfico da cotação do bitcoin');
+    b.title = 'Ver gráfico da cotação';
+    b.addEventListener('click', () => abrirCotacao('BTC', 'bitcoin', b));
+    return b;
+}
+
+// Parágrafo com trechos em negrito: partes = textos ou [texto em negrito]
+function paragrafo(...partes) {
+    const p = document.createElement('p');
+    p.append(...partes.map(x => (Array.isArray(x) ? elTexto('strong', x[0]) : x)));
+    return p;
+}
+
+// Nome de cada gatilho na régua (longo) e no gráfico (curto)
+function nomeGatilho(g, etapa, curto) {
+    const nomes = {
+        compra: curto ? 'Comprar' : 'Comprar: 50% abaixo da máxima histórica',
+        mais: curto ? 'Comprar mais' : 'Comprar mais: 50% abaixo do preço médio',
+        base: etapa > 0 ? (curto ? 'Preço médio: voltar à base' : 'Voltar à base (preço médio): comprar até o teto') : 'Preço médio',
+        venda1: curto ? 'Vender 50%' : 'Vender 50% (+100% do preço médio)',
+        venda2: curto ? 'Vender 50% do resto' : 'Vender 50% do que restou (+200%)',
+        venda3: curto ? 'Vender 50% do resto' : 'Vender 50% do que restou (+300%)',
+    };
+    return nomes[g.id];
+}
+
+function distanciaTexto(d) {
+    return d > 0 ? `falta subir ${pct(d)}` : `falta cair ${pct(-d)}`;
+}
+
+function mostrarEstrategia(c, patrimonio) {
+    const sinal = $('sinalBtc'), regua = $('reguaBtc'), teto = $('tetoBtc');
+    if (!bitcoin) {
+        ultimaEstrategia = null;
+        const texto = estadoBitcoin === 'erro' ? 'Sem a cotação do bitcoin agora: não dá para dizer o que fazer. Tente atualizar.' : 'Buscando a cotação…';
+        sinal.replaceChildren(paragrafo(texto));
+        regua.replaceChildren(elTexto('li', texto));
+        teto.replaceChildren(paragrafo(texto));
+        return;
+    }
+    const preco = bitcoin.preco;
+    const e = estrategiaBitcoin({ carteira: c, preco, precoUsd: bitcoin.precoUsd, maximaUsd: bitcoin.maximaUsd, patrimonio });
+    ultimaEstrategia = { ...e, precoMedio: c.precoMedioCompras, etapa: c.etapa };
+    const pm = c.precoMedioCompras, s = e.sinal;
+    const mesAno = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${MESES[d.getUTCMonth()]}/${d.getUTCFullYear()}`; };
+
+    // sinal
+    const titulo = elTexto('div', '');
+    titulo.className = 'titulo-sinal';
+    const partes = [titulo];
+    if (s.tipo === 'vender') {
+        titulo.textContent = s.gatilho === 'venda1' ? 'Vender 50%' : 'Vender 50% do que restou';
+        partes.push(paragrafo('A cotação está ', [pctSinal(preco / pm - 1)], ' sobre o seu preço médio de ', [brl.format(pm)], '.'));
+        partes.push(paragrafo('Venda cerca de ', [`${btcQtd.format(s.quantidade)} BTC`], ` (≈ ${brl.format(s.valor)} pelo preço de mercado).`));
+        const jaVendido = vendasBitcoinNoMes(aportesBitcoin, hojeLocal().slice(0, 7));
+        partes.push(paragrafo(jaVendido + s.valor > LIMITE_ISENCAO_CRIPTO
+            ? `IR: com esta venda, as vendas de bitcoin do mês passam de R$ 35 mil (já vendido no mês: ${brl.format(jaVendido)}), e aí paga 15% sobre o lucro, por DARF. Dividir a venda entre meses diferentes mantém a isenção.`
+            : `IR: vendas de cripto de até R$ 35 mil no mês são isentas. Já vendido de bitcoin neste mês: ${brl.format(jaVendido)}. O limite soma todas as criptos e corretoras.`));
+    } else if (s.tipo === 'comprar') {
+        if (s.gatilho === 'compra') {
+            titulo.textContent = 'Comprar';
+            partes.push(paragrafo('O bitcoin está ', [pct(1 - bitcoin.precoUsd / bitcoin.maximaUsd)], ` abaixo da máxima histórica de ${usd.format(bitcoin.maximaUsd)} (${mesAno(bitcoin.maximaData)}). O gatilho é 50%.`));
+        } else if (s.gatilho === 'mais') {
+            titulo.textContent = 'Comprar mais';
+            partes.push(paragrafo('A cotação está ', [pct(1 - preco / pm)], ' abaixo do seu preço médio de ', [brl.format(pm)], '. O gatilho é 50%.'));
+        } else {
+            titulo.textContent = 'Voltar à base: comprar';
+            partes.push(paragrafo('Depois das vendas, a cotação voltou ao seu preço médio de ', [brl.format(pm)], '.'));
+        }
+        partes.push(s.valor === null
+            ? paragrafo('Compre até o bitcoin valer 10% do patrimônio. Falta a cotação de alguma ação para calcular quanto.')
+            : paragrafo('Pode comprar até ', [brl.format(s.valor)], ': é o que falta para o bitcoin chegar a 10% do patrimônio.'));
+    } else {
+        titulo.textContent = 'Aguardar';
+        if (s.motivo === 'teto-cheio') {
+            partes.push(paragrafo('A cotação chegou a um gatilho de compra, mas o bitcoin já vale ', [pct(e.teto.parte)], ' do patrimônio: o teto de 10% está cheio.'));
+        } else {
+            partes.push(paragrafo(s.motivo === 'fim-das-vendas' ? 'As três vendas da estratégia já foram feitas.' : 'Nenhum gatilho foi atingido.'));
+            const ativos = e.gatilhos.filter(g => g.estado === 'aguardando');
+            const acima = ativos.filter(g => g.preco > preco).at(-1), abaixo = ativos.find(g => g.preco <= preco);
+            for (const [rotulo, g] of [['Próximo para cima', acima], ['Próximo para baixo', abaixo]]) {
+                if (g) partes.push(paragrafo(`${rotulo}: ${nomeGatilho(g, c.etapa, true).toLowerCase()} a `, [brl.format(g.preco)], ` (${distanciaTexto(g.distancia)}).`));
+            }
+        }
+    }
+    sinal.replaceChildren(...partes);
+
+    // régua: do preço mais alto para o mais baixo, com a cotação de agora no meio
+    const itemRegua = (classe, nome, valor, estado) => {
+        const li = document.createElement('li');
+        li.className = classe;
+        const a = elTexto('span', nome), b = elTexto('span', valor);
+        a.className = 'acao-gatilho';
+        b.className = 'preco-gatilho';
+        li.append(a, b);
+        if (estado) {
+            const c3 = elTexto('span', estado);
+            c3.className = 'estado-gatilho';
+            li.append(c3);
+        }
+        return li;
+    };
+    const itens = [];
+    let cotacaoPosta = false;
+    for (const g of e.gatilhos) {
+        if (!cotacaoPosta && g.preco < preco) { itens.push(itemRegua('cotacao-agora', 'Cotação agora', brl.format(preco))); cotacaoPosta = true; }
+        let estado;
+        if (g.estado === 'feito') estado = 'Feito';
+        else if (g.estado === 'agora') estado = s.motivo === 'teto-cheio' && s.gatilho === g.id ? 'Chegou, mas o teto de 10% está cheio' : 'Chegou';
+        else if (g.estado === 'referencia') estado = `A cotação está ${pctSinal(preco / g.preco - 1)} em relação ao preço médio. É a base das vendas e do comprar mais`;
+        else estado = distanciaTexto(g.distancia).replace(/^f/, 'F');
+        if (g.id === 'compra') estado += `. Máxima: ${usd.format(bitcoin.maximaUsd)} (${mesAno(bitcoin.maximaData)}), em reais pelo dólar de hoje`;
+        itens.push(itemRegua(g.estado, nomeGatilho(g, c.etapa, false), brl.format(g.preco), estado + '.'));
+    }
+    if (!cotacaoPosta) itens.push(itemRegua('cotacao-agora', 'Cotação agora', brl.format(preco)));
+    regua.replaceChildren(...itens);
+
+    // teto
+    if (!e.teto) {
+        teto.replaceChildren(paragrafo('Falta a cotação de alguma ação para saber o patrimônio de hoje.'));
+    } else {
+        const valorBtc = c.quantidade * preco;
+        teto.replaceChildren(
+            paragrafo('O bitcoin vale ', [pct(e.teto.parte)], ' do patrimônio (', [brl.format(valorBtc)], ' de ', [brl.format(patrimonio)], ').'),
+            valorBtc > e.teto.limite
+                ? paragrafo('Teto: ', [brl.format(e.teto.limite)], '. Passou do teto em ', [brl.format(valorBtc - e.teto.limite)], ': não compre mais.')
+                : paragrafo('Teto: ', [brl.format(e.teto.limite)], '. Ainda cabe comprar: ', [brl.format(e.teto.cabe)], '.'),
+        );
+    }
+}
+
+function mostrarImpostosBitcoin() {
+    if (!aportesBitcoin.length) {
+        $('darfBitcoin').replaceChildren(elTexto('p', 'Sem bitcoin registrado.'));
+        $('declaracaoBitcoin').replaceChildren(elTexto('p', 'Sem bitcoin registrado.'));
+        return;
+    }
+    const meses = apuracaoBitcoin(aportesBitcoin);
+    $('darfBitcoin').replaceChildren(tituloFicha('Mês a mês', ' (só os meses com venda)'), !meses.length ? elTexto('p', 'Nenhuma venda registrada.')
+        : tabelaIr(['Mês', 'Vendas', 'Lucro', 'Situação', 'DARF', 'Prazo'], meses.map(m => linhaTabela([
+            [nomeMes(m.mes)],
+            [brl.format(m.vendas)],
+            [brl.format(m.lucro)],
+            [m.lucro < 0 ? 'Prejuízo' : m.isento ? 'Isento' : 'Tributável'],
+            [m.darf ? brl.format(m.darf) : m.pendente ? `${brl.format(m.pendente)} fica para o mês seguinte (abaixo de R$ 10)` : '—'],
+            [m.prazo ? dataBr(m.prazo) : '—'],
+        ]))));
+    const partes = [];
+    for (const ano of anosBitcoin(aportesBitcoin)) {
+        const r = resumoAnualBitcoin(aportesBitcoin, ano);
+        partes.push(tituloFicha(`Resumo de ${ano}`, ` (declaração de ${ano + 1})`));
+        partes.push(tituloFicha('Bens e Direitos', ' · grupo 08, código 01 (Bitcoin): custo, não o valor de mercado'));
+        partes.push(tabelaIr(['Ativo', `31/12/${ano - 1}`, `31/12/${ano}`], [linhaTabela([['Bitcoin', 'ticker'], [brl.format(r.anterior)], [brl.format(r.atual)]])]));
+        partes.push(elTexto('p', `Na discriminação, informe a quantidade em 31/12/${ano}: ${btcQtd.format(r.quantidade)} BTC.`));
+        partes.push(tituloFicha('Rendimentos Isentos', `: lucro dos meses com vendas até R$ 35 mil: ${brl.format(r.lucroIsento)}`));
+    }
+    $('declaracaoBitcoin').replaceChildren(...partes);
+}
+
+// Gráfico do bitcoin: velas da CoinGecko (máxima e mínima de cada intervalo), buscadas ao abrir cada período
+const DIAS_BTC = { dia: 1, semana: 7, mes: 30, ano: 365 };
+const VELA_BTC = { dia: '30 minutos', semana: '4 horas', mes: '4 horas', ano: '4 dias' };
+const NOME_PERIODO_BTC = { dia: 'Dia: as últimas 24 horas', semana: 'Semana: os últimos 7 dias', mes: 'Mês: os últimos 30 dias', ano: 'Ano: os últimos 365 dias' };
+const SERIES_BTC = [
+    { chave: 'maxima', nome: 'Máxima do intervalo', cor: 'var(--serie-max)' },
+    { chave: 'minima', nome: 'Mínima do intervalo', cor: 'var(--serie-min)' },
+];
+
+async function historicoBitcoin(periodo) {
+    if (historicoBtc[periodo]) return historicoBtc[periodo];
+    const r = await fetch(`${URL_COINGECKO}/coins/bitcoin/ohlc?vs_currency=brl&days=${DIAS_BTC[periodo]}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const lista = await r.json();
+    const velas = (Array.isArray(lista) ? lista : [])
+        .filter(v => Array.isArray(v) && v.length >= 5 && v.slice(0, 5).every(x => typeof x === 'number' && isFinite(x)) && v[2] > 0 && v[3] > 0 && v[4] > 0)
+        .sort((a, b) => a[0] - b[0]);
+    if (!velas.length) throw new Error('sem histórico');
+    // antes da primeira vela, a abertura dela: é a base da variação do período
+    const passo = velas.length > 1 ? velas[1][0] - velas[0][0] : 1;
+    const pontos = [
+        { t: velas[0][0] - passo, maxima: velas[0][1], minima: velas[0][1], fechamento: velas[0][1] },
+        ...velas.map(v => ({ t: v[0], maxima: v[2], minima: v[3], fechamento: v[4] })),
+    ];
+    return (historicoBtc[periodo] = { pontos, inicio: pontos[0].t });
+}
+
+function formatosBtc(periodo) {
+    const d = t => new Date(t);
+    const hm = t => d(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const dm = t => d(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    if (periodo === 'ano') return { eixo: t => `${MESES[d(t).getMonth()]}/${String(d(t).getFullYear()).slice(2)}`, data: t => d(t).toLocaleDateString('pt-BR') };
+    return { eixo: periodo === 'dia' ? hm : dm, data: t => `${dm(t)} ${hm(t)}` };
+}
+
+async function mostrarCotacaoBtc() {
+    const a = cotacaoAberta, periodo = a.periodo;
+    for (const b of document.querySelectorAll('#janelaCotacao [data-periodo]')) b.setAttribute('aria-pressed', String(b.dataset.periodo === periodo));
+    $('cotRotuloVar').textContent = 'Variação';
+    $('cotVariacao').classList.remove('faixa');
+    $('cotAtual').textContent = bitcoin ? `Atual: ${brl.format(bitcoin.preco)}` : '';
+    const limpar = nota => {
+        for (const id of ['cotMinima', 'cotMaxima', 'cotVariacao']) $(id).textContent = '—';
+        $('cotMinimaData').textContent = $('cotMaximaData').textContent = '';
+        $('notaCot').textContent = nota;
+        $('blocoGraficoCot').hidden = true;
+        estadoCot = null;
+    };
+    if (!bitcoin) return limpar('Sem a cotação do bitcoin agora.');
+    let h = historicoBtc[periodo];
+    if (!h) {
+        limpar('Buscando o histórico…');
+        try { h = await historicoBitcoin(periodo); } catch {
+            if (cotacaoAberta === a && a.periodo === periodo) limpar('Não consegui buscar o histórico agora (sem internet ou limite da CoinGecko). Tente de novo em um minuto.');
+            return;
+        }
+        if (cotacaoAberta !== a || a.periodo !== periodo) return; // trocou de período ou fechou enquanto buscava
+    }
+    const resumo = resumoPeriodo(h.pontos, h.inicio, bitcoin.preco);
+    if (!resumo) return limpar('Sem histórico neste período.');
+    const f = formatosBtc(periodo);
+    $('cotMinima').textContent = brl.format(resumo.minima.valor);
+    $('cotMaxima').textContent = brl.format(resumo.maxima.valor);
+    $('cotMinimaData').textContent = `em ${f.data(resumo.minima.t)}`;
+    $('cotMaximaData').textContent = `em ${f.data(resumo.maxima.t)}`;
+    const v = document.createElement('span');
+    v.className = 'variacao ' + (resumo.variacao >= 0 ? 'ganho' : 'perda');
+    v.textContent = pctSinal(resumo.variacao);
+    $('cotVariacao').replaceChildren(v);
+
+    // gatilhos: a escala sempre mostra o preço médio e o gatilho mais próximo acima e abaixo da cotação
+    const e = ultimaEstrategia, linhas = [], incluir = [];
+    if (e) {
+        const ativos = e.gatilhos.filter(g => g.estado !== 'feito');
+        for (const g of ativos) linhas.push({ valor: g.preco, texto: `${nomeGatilho(g, e.etapa, true)} ${brlCompacto.format(g.preco)}`, pm: g.id === 'base' });
+        const acoes = ativos.filter(g => g.id !== 'base');
+        const acima = acoes.filter(g => g.preco > bitcoin.preco).at(-1), abaixo = acoes.find(g => g.preco <= bitcoin.preco);
+        if (acima) incluir.push(acima.preco);
+        if (abaixo) incluir.push(abaixo.preco);
+        if (e.precoMedio) incluir.push(e.precoMedio);
+    }
+    $('notaCot').textContent = `${NOME_PERIODO_BTC[periodo]}. Cada ponto do gráfico é um intervalo de ${VELA_BTC[periodo]}, com a maior e a menor cotação negociadas nele. A variação compara a cotação atual com a do início do período (${f.data(resumo.base.t)}). As linhas retas são os gatilhos da estratégia: a escala vai até o preço médio e o gatilho mais próximo acima e abaixo da cotação; os outros estão em Gatilhos, na aba Bitcoin.`;
+    $('blocoGraficoCot').hidden = false;
+    desenharCotacao(resumo, 'bitcoin', '', {
+        series: SERIES_BTC, fmtY: x => brlCompacto.format(x), fmtX: f.eixo, fmtDica: f.data, linhas, incluir,
+        aria: `Máximas e mínimas do bitcoin a cada ${VELA_BTC[periodo]}, ${NOME_PERIODO_BTC[periodo].toLowerCase()}. Mínima ${brl.format(resumo.minima.valor)}, máxima ${brl.format(resumo.maxima.valor)}. Use as setas para percorrer os pontos.`,
+    });
 }
 
 // ------------------------------------------------------------------ //
@@ -2926,20 +3424,25 @@ function mostrarHoje() {
     const ca = carteiraAcoes(aportesAcoes, cotacoes);
     const acoesAportado = aportesAcoes.length ? ca.liquido : 0;
     const acoesHoje = ca.posicoes.length ? ca.atual : 0; // null: falta cotação
-    const totalAportado = ipcaAportado + fiiAportado + acoesAportado;
+    const cb = carteiraBitcoin(aportesBitcoin, bitcoin ? bitcoin.preco : null);
+    const btcAportado = aportesBitcoin.length ? cb.liquido : 0;
+    const btcHoje = cb.quantidade > 0 ? cb.atual : 0; // null: falta cotação
+    const totalAportado = ipcaAportado + fiiAportado + acoesAportado + btcAportado;
     $('panAportado').textContent = brl.format(totalAportado);
     $('acoesParte').textContent = aportesAcoes.length && totalAportado > 0 ? `${pct(acoesAportado / totalAportado)} do total aportado` : '';
-    const medias = mediasMensais({ aportes, aportesFii, aportesAcoes, hoje });
+    $('btcParte').textContent = aportesBitcoin.length && totalAportado > 0 ? `${pct(btcAportado / totalAportado)} do total aportado` : '';
+    const medias = mediasMensais({ aportes, aportesFii, aportesAcoes, aportesBitcoin, hoje });
     $('panMedias').hidden = !medias;
     if (medias) {
         $('panMediaReal').textContent = brl.format(medias.real);
         $('panMediaAno').textContent = brl.format(medias.ultimoAno);
     }
-    if (acoesHoje === null) {
+    let patrimonioHoje = null; // null: falta cotação (ações ou bitcoin)
+    if (acoesHoje === null || btcHoje === null) {
         $('panHoje').textContent = '—';
         $('panHojeDetalhe').replaceChildren();
     } else {
-        const patrimonioHoje = ipcaHoje + fiiHoje + acoesHoje;
+        patrimonioHoje = ipcaHoje + fiiHoje + acoesHoje + btcHoje;
         $('panHoje').textContent = brl.format(patrimonioHoje);
         const variacao = patrimonioHoje - totalAportado;
         const sinal = document.createElement('span');
@@ -2952,32 +3455,37 @@ function mostrarHoje() {
         { nome: 'Tesouro IPCA+ 2050', cor: 'var(--cor-ipca)', aportado: ipcaAportado, hoje: ipcaHoje, ganho: ipcaHoje - ipcaAportado },
         { nome: nomeFii, cor: 'var(--cor-fii)', aportado: fiiAportado, hoje: fiiHoje, ganho: fiisSemCotacao.length ? null : fiiHoje - fiiAportado },
         { nome: 'Ações', cor: 'var(--cor-acoes)', aportado: aportesAcoes.length ? acoesAportado : 0, hoje: acoesHoje, ganho: resultadoTotalAcoes() },
+        { nome: 'Bitcoin', cor: 'var(--cor-bitcoin)', aportado: btcAportado, hoje: btcHoje, ganho: btcHoje === null ? null : btcHoje - btcAportado },
     ]);
     preencherDivisao('ajudaAportado', [
         { nome: 'Tesouro IPCA+ 2050', valor: ipcaAportado, cor: 'var(--cor-ipca)' },
         { nome: nomeFii, valor: fiiAportado, cor: 'var(--cor-fii)' },
         { nome: 'Ações', valor: acoesAportado, cor: 'var(--cor-acoes)' },
+        { nome: 'Bitcoin', valor: btcAportado, cor: 'var(--cor-bitcoin)' },
     ]);
     preencherAjuda('ajudaAportado', [
-        `Soma do dinheiro que saiu do seu bolso: os aportes do Tesouro IPCA+, as compras de cotas dos ${nomeFii} com origem Aporte e o Aportado das ações (compras − vendas).`,
+        `Soma do dinheiro que saiu do seu bolso: os aportes do Tesouro IPCA+, as compras de cotas dos ${nomeFii} com origem Aporte e o Aportado das ações e do bitcoin (compras − vendas).`,
         `Compras feitas com rendimento do fundo ou com dividendos (Origem = Rendimento no Notion) não entram aqui: elas contam só nas cotas ou nas ações.`,
-        `MM Real (média mensal): o total aportado dividido pelos meses desde o primeiro aporte até este mês${medias ? ` (${medias.meses} ${medias.meses === 1 ? 'mês' : 'meses'})` : ''}. Mês sem aporte também conta, então mostra quanto você aporta de verdade por mês. Venda de ações desconta no mês dela. "Real" aqui é "de verdade", não é corrigido pela inflação.`,
+        `MM Real (média mensal): o total aportado dividido pelos meses desde o primeiro aporte até este mês${medias ? ` (${medias.meses} ${medias.meses === 1 ? 'mês' : 'meses'})` : ''}. Mês sem aporte também conta, então mostra quanto você aporta de verdade por mês. Venda de ações ou de bitcoin desconta no mês dela. "Real" aqui é "de verdade", não é corrigido pela inflação.`,
         `MM Último Ano: a mesma conta, só com este mês e os 11 anteriores. Mostra o seu ritmo recente. Enquanto o primeiro aporte não fizer 12 meses, é igual à MM Real.`,
     ]);
     preencherAjuda('ajudaHoje', [
         `Estimativa do que você receberia resgatando tudo hoje.`,
-        `Na lista acima: o valor de hoje de cada investimento e, à direita, quanto ele rendeu desde o primeiro aporte, em % do dinheiro do seu bolso. A ordem vai de quem rende mais para quem rende menos. A comparação é justa porque os três começaram na mesma semana e recebem aportes todo mês.`,
+        `Na lista acima: o valor de hoje de cada investimento e, à direita, quanto ele rendeu desde o primeiro aporte, em % do dinheiro do seu bolso. A ordem vai de quem rende mais para quem rende menos. Tesouro IPCA+, FIIs e ações começaram na mesma semana e recebem aportes todo mês, então a comparação entre eles é justa. O bitcoin só recebe compras nas oportunidades, então o rendimento dele depende muito de quando foi comprado.`,
         `Rendimento do Tesouro IPCA+: (valor de hoje − aportado) ÷ aportado.`,
         `Rendimento dos ${nomeFii}: (cotas × cotação atual − investido) ÷ investido. Sem a cotação de algum FII, o rendimento fica em —.`,
         `Rendimento das ações: (lucro das vendas + proventos + valorização) ÷ aportado (compras − vendas). É o Resultado total da aba Ações.`,
-        `FIIs e ações aparecem sem descontar IR, que só existiria se você vendesse.`,
+        `Rendimento do bitcoin: (valor de hoje + vendas − compras) ÷ (compras − vendas).`,
+        `FIIs, ações e bitcoin aparecem sem descontar IR, que só existiria se você vendesse.`,
         `Tesouro IPCA+: valor pela taxa contratada e pela inflação projetada, já líquido (sem IR e sem custódia).`,
         `${nomeFii}: cotas na carteira × cotação mais recente (brapi.dev). Se faltar a cotação de um FII, entra o preço da última compra dele.`
             + (fiisSemCotacao.length ? ` Agora sem cotação: ${fiisSemCotacao.join(', ')}.` : ''),
         `Ações: quantidade × cotação mais recente (brapi.dev), sem descontar IR nem custos de venda. Enquanto falta a cotação de alguma ação, o Patrimônio fica em —.`,
+        `Bitcoin: quantidade × cotação da CoinGecko (preço de mercado, sem o spread do app). Enquanto falta a cotação, o Patrimônio fica em —.`,
         `Reinvestimento: rendimentos e dividendos usados para comprar cotas ou ações (Origem = Rendimento) entram aqui de forma indireta, pelas cotas e ações que eles compraram. Como essas compras não entram no Total aportado, o valor delas aparece como ganho na linha de baixo. Provento recebido e ainda não reinvestido (parado na corretora) não entra.`,
         `O Tesouro não usa cotação de mercado: o título é marcado a mercado todo dia, e a página não tem esse preço.`,
     ]);
+    mostrarBitcoin(patrimonioHoje);
 }
 
 function recalcular() {

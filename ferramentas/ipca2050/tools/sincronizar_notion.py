@@ -19,6 +19,8 @@ O que ele lê no Notion (ids em config.json → "sincronizacao" → "notion"):
         sentido) e Origem (só compra; vazio = Aporte)
       * proventos (tem a coluna "Tipo"): Data, Tipo ("Dividendo" ou "JCP") e
         Valor líquido (o que caiu na conta)
+  - "bitcoin": o banco Bitcoin: Data (título, dd/mm/aaaa), Operação ("Compra"
+    ou "Venda"), Quantidade (BTC) e Valor (R$; positivos, a Operação dá o sentido)
 Um FII novo é um banco novo na página FII; uma ação nova é uma página nova na
 página Ações. Nada muda no site. Nome fora do formato de ticker é ignorado e
 contado (e a profunda não roda), para um erro de digitação não virar um ticker.
@@ -45,7 +47,8 @@ Para testes, --paginas lê a estrutura de um arquivo JSON local em vez da API:
     {"ipca": [<página do Notion>, ...],
      "fii": [{"titulo": "ABCD11", "paginas": [...]}],
      "acoes": [{"titulo": "ABCD4F", "bancos": [
-         {"titulo": "...", "colunas": ["Data", "Operação", ...], "paginas": [...]}]}]}
+         {"titulo": "...", "colunas": ["Data", "Operação", ...], "paginas": [...]}]}],
+     "bitcoin": [<página do Notion>, ...]}
 """
 
 import argparse
@@ -143,6 +146,8 @@ def estrutura_do_notion(token: str, ids: dict) -> dict:
                 bancos.append({"titulo": b["child_database"]["title"], "colunas": colunas,
                                "paginas": consultar_banco(token, b["id"])})
             estrutura["acoes"].append({"titulo": p["child_page"]["title"], "bancos": bancos})
+    if ids.get("bitcoin"):
+        estrutura["bitcoin"] = consultar_banco(token, ids["bitcoin"])
     return estrutura
 
 
@@ -216,6 +221,21 @@ def aporte_acao(props: dict, ticker: str) -> dict:
     return aporte
 
 
+def aporte_bitcoin(props: dict, _ticker=None) -> dict:
+    data = _data(props.get("Data"))
+    operacao = _selecao(props.get("Operação")).lower()
+    if operacao not in ("compra", "venda"):
+        raise LinhaInvalida("operação deve ser Compra ou Venda")
+    quantidade = _numero(props.get("Quantidade (BTC)"))
+    valor = _numero(props.get("Valor"))
+    if not quantidade > 0 or not valor > 0:
+        raise LinhaInvalida("quantidade ou valor fora do esperado")
+    aporte = {"tipo": "bitcoin", "data": data, "quantidade": quantidade, "valor": valor}
+    if operacao == "venda":
+        aporte["operacao"] = "venda"
+    return aporte
+
+
 def provento_acao(props: dict, ticker: str) -> dict:
     data = _data(props.get("Data"))
     tipo = _selecao(props.get("Tipo")).lower()
@@ -261,6 +281,8 @@ def fontes(estrutura: dict) -> tuple[list, int, list]:
                     problemas += 1
                     continue
                 lista.append((leitor, ticker, banco.get("paginas", [])))
+    if "bitcoin" in estrutura:
+        lista.append((aporte_bitcoin, None, estrutura["bitcoin"]))
     return lista, problemas, secoes_vazias
 
 

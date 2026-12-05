@@ -1925,11 +1925,20 @@ async function tokenBrapiGuardado() {
 // gráfico de cotação. Se a brapi recusar o histórico, a página volta à consulta
 // simples e não pede mais histórico até ser aberta de novo.
 let historicoRecusado = false;
+const PRAZO_COTACAO = 20000; // uma consulta sem resposta em 20 s é dada como falha (a busca não fica presa)
 async function cotacaoDe(ticker, token, tentativa = 1) {
     const comHistorico = !historicoRecusado;
-    const resposta = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}${comHistorico ? '?range=3mo&interval=1d' : ''}`, {
-        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
-    });
+    const controle = new AbortController();
+    const prazo = setTimeout(() => controle.abort(), PRAZO_COTACAO);
+    let resposta, corpo = null;
+    try {
+        resposta = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}${comHistorico ? '?range=3mo&interval=1d' : ''}`, {
+            headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controle.signal,
+        });
+        if (resposta.ok) corpo = await resposta.json();
+    } finally {
+        clearTimeout(prazo);
+    }
     if (resposta.status === 429 && tentativa < 3) {
         const espera = Math.min(5, Number(resposta.headers.get('Retry-After')) || 1) * 1000;
         await new Promise(r => setTimeout(r, espera));
@@ -1940,7 +1949,7 @@ async function cotacaoDe(ticker, token, tentativa = 1) {
         return cotacaoDe(ticker, token);
     }
     if (!resposta.ok) { const e = new Error(`HTTP ${resposta.status}`); e.status = resposta.status; throw e; }
-    const q = ((await resposta.json()).results || [])[0];
+    const q = ((corpo && corpo.results) || [])[0];
     if (!q || typeof q.regularMarketPrice !== 'number') throw new Error('sem cotação');
     return q;
 }
@@ -1953,22 +1962,46 @@ async function buscarCotacoes() {
     if (!token) { estadoCotacao = aportesAcoes.length ? 'sem-token' : 'nada'; return mostrarAcoes(); }
     if (aportesAcoes.length) estadoCotacao = 'buscando';
     mostrarAcoes();
+    try {
+        await buscarCotacoesCom(token);
+    } catch (e) {
+        // qualquer falha inesperada: mostra o motivo em vez de ficar em "Buscando cotações…"
+        motivoCotacao = (e && e.message) || 'erro desconhecido';
+        estadoCotacao = 'erro';
+        mostrarAcoes();
+    }
+}
+
+let motivoCotacao = ''; // o que deu errado na última busca (HTTP 429, sem resposta…), para a mensagem
+async function buscarCotacoesCom(token) {
+    const tickersFii = [...fiisPorTicker(aportesFii).keys()].filter(t => /^[A-Z]{4}\d{2}$/.test(t));
     const tickersAcoes = [...new Set(aportesAcoes.map(a => tickerCotacao(a.ticker)))];
     const tickers = [...tickersAcoes, ...tickersFii.filter(t => !tickersAcoes.includes(t))];
     const respostas = [];
+    let semResposta = null; // se a brapi não respondeu uma, não espera as outras
     for (const t of tickers) {
+        if (semResposta) { respostas.push({ status: 'rejected', reason: semResposta }); continue; }
         try { respostas.push({ status: 'fulfilled', value: await cotacaoDe(t, token) }); }
-        catch (motivo) { respostas.push({ status: 'rejected', reason: motivo }); }
+        catch (motivo) {
+            respostas.push({ status: 'rejected', reason: motivo });
+            if (motivo && motivo.name === 'AbortError') semResposta = motivo;
+        }
     }
     const novas = {}, horas = [], novosHistoricos = {};
     let recusado = false;
+    motivoCotacao = '';
     respostas.forEach((r, i) => {
         if (r.status === 'fulfilled') {
             novas[tickers[i]] = r.value.regularMarketPrice;
-            novosHistoricos[tickers[i]] = montarHistorico(r.value);
+            // histórico com defeito só tira o gráfico desta cotação; não pode travar as outras
+            try { novosHistoricos[tickers[i]] = montarHistorico(r.value); } catch { /* sem gráfico */ }
             if (r.value.regularMarketTime) horas.push(new Date(r.value.regularMarketTime));
-        } else if ([401, 403].includes(r.reason && r.reason.status)) {
-            recusado = true;
+        } else {
+            if ([401, 403].includes(r.reason && r.reason.status)) recusado = true;
+            if (!motivoCotacao) {
+                const e = r.reason || {};
+                motivoCotacao = e.name === 'AbortError' ? 'a brapi.dev não respondeu em 20 segundos' : e.message || 'erro desconhecido';
+            }
         }
     });
     cotacoes = novas;
@@ -1995,8 +2028,8 @@ function variacaoEl(lucro, pctLucro) {
 // ------------------------------------------------------------------ //
 function montarHistorico(q) {
     const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
-    const pontos = (q.historicalDataPrice || [])
-        .filter(x => num(x.date) !== null && [x.high, x.low, x.close].every(v => num(v) !== null && v > 0))
+    const pontos = (Array.isArray(q.historicalDataPrice) ? q.historicalDataPrice : [])
+        .filter(x => x && num(x.date) !== null && [x.high, x.low, x.close].every(v => num(v) !== null && v > 0))
         .map(x => ({ t: x.date * 1000, maxima: x.high, minima: x.low, fechamento: x.close }))
         .sort((a, b) => a.t - b.t);
     return {
@@ -2302,9 +2335,9 @@ function mostrarAcoes() {
         'sem-token': ['Para ver o valor atual, configure as cotações. ', botaoTokenBrapi('Configurar cotações')],
         'buscando': ['Buscando cotações…'],
         'ok': [hora],
-        'parcial': [`${hora}. Sem cotação para alguma ação: o valor atual fica sem total. `],
+        'parcial': [`${hora}. Sem cotação para alguma ação: o valor atual fica sem total${motivoCotacao ? ` (motivo: ${motivoCotacao})` : ''}. `],
         'token-recusado': ['A brapi.dev recusou o token. ', botaoTokenBrapi('Trocar token')],
-        'erro': ['Não consegui buscar as cotações agora (sem internet ou limite da brapi.dev).'],
+        'erro': [`Não consegui buscar as cotações agora (sem internet ou limite da brapi.dev)${motivoCotacao ? `. Motivo: ${motivoCotacao}` : ''}.`],
     }[estadoCotacao];
     texto.replaceChildren(...partes);
 

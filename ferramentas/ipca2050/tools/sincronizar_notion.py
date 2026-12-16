@@ -10,7 +10,9 @@ O que ele lê no Notion (ids em config.json → "sincronizacao" → "notion"):
     Taxa fixa (decimal)
   - "paginaFii": a página FII. Cada banco dentro dela é um FII, e o NOME do
     banco é o ticker (ex.: ABCD11). Colunas: Data (título, dd/mm/aaaa), Cotas,
-    Valor (R$ TOTAL pago) e Origem ("Aporte" ou "Rendimento"; vazio = Aporte)
+    Valor (R$ TOTAL pago) e Origem ("Aporte" ou "Rendimento"; vazio = Aporte).
+    Um banco "TICKER proventos" (ex.: ABCD11 proventos) na mesma página traz
+    os rendimentos recebidos desse FII: Data e Valor líquido
   - "paginaAcoes": a página Ações. Cada página dentro dela é uma ação, e o
     NOME da página é o ticker COM F (ex.: ABCD4F). Dentro de cada uma, dois
     bancos, reconhecidos pelas colunas (não pelo nome):
@@ -45,7 +47,7 @@ e contadas.
 
 Para testes, --paginas lê a estrutura de um arquivo JSON local em vez da API:
     {"ipca": [<página do Notion>, ...],
-     "fii": [{"titulo": "ABCD11", "paginas": [...]}],
+     "fii": [{"titulo": "ABCD11", "paginas": [...]}, {"titulo": "ABCD11 proventos", "paginas": [...]}],
      "acoes": [{"titulo": "ABCD4F", "bancos": [
          {"titulo": "...", "colunas": ["Data", "Operação", ...], "paginas": [...]}]}],
      "bitcoin": [<página do Notion>, ...]}
@@ -69,6 +71,7 @@ from add_aporte import PASTA, carregar_chave_publica, cifrar, gravar_atomico  # 
 API = "https://api.notion.com/v1"
 VERSAO_API = "2022-06-28"
 TICKER_FII = r"[A-Z]{4}\d{2}"
+PROVENTOS_FII = r"([A-Z]{4}\d{2})\s+PROVENTOS"  # nome do banco de rendimentos de um FII
 TICKER_ACAO = r"[A-Z][A-Z0-9]{3}\d{1,2}F"  # sempre com F (fracionário); pode ter número no meio, ex.: AB1C3F
 
 
@@ -247,6 +250,14 @@ def provento_acao(props: dict, ticker: str) -> dict:
     return {"tipo": "provento", "data": data, "ticker": ticker, "provento": tipo, "valor": valor}
 
 
+def provento_fii(props: dict, ticker: str) -> dict:
+    data = _data(props.get("Data"))
+    valor = _numero(props.get("Valor líquido"))
+    if not valor > 0:
+        raise LinhaInvalida("valor fora do esperado")
+    return {"tipo": "provento-fii", "data": data, "ticker": ticker, "valor": valor}
+
+
 def fontes(estrutura: dict) -> tuple[list, int, list]:
     """Transforma a estrutura em [(leitor, ticker, páginas)].
     Devolve também quantos nomes/bancos ficaram fora do padrão e quais seções
@@ -258,11 +269,14 @@ def fontes(estrutura: dict) -> tuple[list, int, list]:
         if not estrutura["fii"]:
             secoes_vazias.append("FII")
         for banco in estrutura["fii"]:
-            ticker = (banco.get("titulo") or "").strip().upper()
-            if not re.fullmatch(TICKER_FII, ticker):
+            nome = (banco.get("titulo") or "").strip().upper()
+            proventos = re.fullmatch(PROVENTOS_FII, nome)
+            if proventos:
+                lista.append((provento_fii, proventos.group(1), banco.get("paginas", [])))
+            elif re.fullmatch(TICKER_FII, nome):
+                lista.append((aporte_fii, nome, banco.get("paginas", [])))
+            else:
                 problemas += 1
-                continue
-            lista.append((aporte_fii, ticker, banco.get("paginas", [])))
     if "acoes" in estrutura:
         if not estrutura["acoes"]:
             secoes_vazias.append("Ações")

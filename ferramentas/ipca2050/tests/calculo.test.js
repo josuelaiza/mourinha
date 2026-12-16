@@ -12,6 +12,7 @@ import {
     resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, ultimoDiaUtil,
     fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo,
     carteiraBitcoin, estrategiaBitcoin, apuracaoBitcoin, resumoAnualBitcoin, anosBitcoin, vendasBitcoinNoMes,
+    rendimentoPorCotaFii, proventosFiiNoAno, simularVendaAcao,
 } from '../calculo.js';
 
 const TABELA_IR = [
@@ -816,4 +817,36 @@ test('bitcoin: base da estratégia é a média de todas as compras, mesmo depois
     const r = estrategiaBitcoin({ carteira: c, preco: 240000, precoUsd: 48000, maximaUsd: 100000, patrimonio: 1000000 });
     perto(r.gatilhos.find(g => g.id === 'venda1').preco, 2 * 175000 / 1.5);
     assert.equal(r.sinal.tipo, 'vender');
+});
+
+test('FII: rendimento por cota pelo último mês com provento e cotas do fim do mês anterior', () => {
+    const fii = (data, cotas, ticker = 'WXYZ11') => ({ tipo: 'fii', data, ticker, cotas, preco: 10 });
+    const aportes = [fii('2031-01-10', 10), fii('2031-02-20', 5), fii('2031-03-05', 5), fii('2031-01-10', 7, 'QRST11')];
+    const prov = (data, valor, ticker = 'WXYZ11') => ({ tipo: 'provento-fii', data, ticker, valor });
+    const proventos = [prov('2031-02-14', 1), prov('2031-03-14', 1), prov('2031-03-20', 0.5)];
+    // março: 1,50 recebido ÷ 15 cotas do fim de fevereiro (a compra de 05/03 não conta)
+    assert.deepEqual(rendimentoPorCotaFii(aportes, proventos, 'WXYZ11'), { valor: 0.1, mes: '2031-03', cotas: 15 });
+    assert.equal(rendimentoPorCotaFii(aportes, proventos, 'QRST11'), null); // sem provento
+    assert.equal(rendimentoPorCotaFii([fii('2031-03-05', 5)], proventos, 'WXYZ11'), null); // sem cotas antes do mês
+    assert.deepEqual(proventosFiiNoAno([...proventos, prov('2031-05-14', 0.7, 'QRST11'), prov('2032-01-14', 9)], 2031),
+        { lista: [{ ticker: 'QRST11', valor: 0.7 }, { ticker: 'WXYZ11', valor: 2.5 }], total: 3.2 });
+});
+
+test('ações: venda simulada com lucro pelo custo médio e IR do mês', () => {
+    const op = (data, ticker, quantidade, valor, operacao) => ({ tipo: 'acao', data, ticker, quantidade, valor, ...(operacao ? { operacao } : {}) });
+    const base = [op('2031-01-10', 'AAAA4F', 100, 1000), op('2031-01-10', 'BBBB3F', 1000, 20000)];
+    const venda = { data: '2031-03-05', ticker: 'AAAA4F', quantidade: 10, preco: 15 };
+    // mês só com ela: isento
+    assert.deepEqual(simularVendaAcao(base, venda), { quantidade: 10, valor: 150, lucro: 50, vendasMes: 150, isento: true, imposto: 0 });
+    // mais do que tem: vende o que tem
+    assert.equal(simularVendaAcao(base, { ...venda, quantidade: 200 }).quantidade, 100);
+    // mês já tributável: 15% do lucro desta venda
+    const tributavel = [...base, op('2031-03-02', 'BBBB3F', 900, 22500, 'venda')];
+    const t = simularVendaAcao(tributavel, venda);
+    assert.equal(t.isento, false);
+    assert.equal(t.imposto, 7.5);
+    // a venda faz o mês passar de R$ 20 mil: o lucro do mês inteiro passa a pagar
+    const quase = [...base, op('2031-03-02', 'BBBB3F', 790, 19750, 'venda')];
+    const q = simularVendaAcao(quase, { ...venda, quantidade: 100 });
+    assert.deepEqual([q.vendasMes, q.isento, q.imposto], [21250, false, 667.5]);
 });

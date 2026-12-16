@@ -745,8 +745,9 @@
                             <p>Mesmo sem imposto, você declara:</p>
                             <ul>
                                 <li><strong>Bens e Direitos:</strong> grupo 07, código 03, as cotas pelo <strong>preço que pagou</strong>, não pelo valor atual.</li>
-                                <li><strong>Rendimentos Isentos:</strong> o total recebido no ano, no código 26 (Outros). Se o informe da corretora indicar outro código, siga o informe.</li>
+                                <li><strong>Rendimentos Isentos:</strong> o total recebido no ano de cada FII, com o CNPJ e o nome do fundo, no código de Outros (99 nas versões recentes do programa; algumas fontes ainda citam o 26). Se o informe da corretora indicar outro código, siga o informe.</li>
                             </ul>
+                            <div id="declaracaoFii"></div>
 
                             <h4>Ações</h4>
                             <div id="declaracaoAcoes"></div>
@@ -842,7 +843,8 @@
                             <li>Toque num FII para ver os detalhes dele logo abaixo.</li>
                             <li><strong>Preço médio:</strong> tudo o que você pagou pelas cotas (inclusive com rendimento) ÷ cotas.</li>
                             <li><strong>Investido:</strong> só o dinheiro do seu bolso. Compras com rendimento (Origem = Rendimento) não entram.</li>
-                            <li><strong>Renda mensal:</strong> cotas × o rendimento por cota que você digitou para esse FII.</li>
+                            <li><strong>Proventos:</strong> soma do que caiu na conta desse FII (banco "TICKER proventos" no Notion), inclusive o que você reinvestiu.</li>
+                            <li><strong>Renda mensal:</strong> cotas × o rendimento por cota desse FII. Ele vem do último provento sincronizado do Notion (banco "TICKER proventos"): o recebido no mês ÷ as cotas que você tinha no fim do mês anterior, que é quando costuma ser a data-com. Se você digitar outro valor, ele vale até chegar um provento de um mês mais novo.</li>
                         </ul></div></div>
                     </div>
                     <div class="rolagem">
@@ -854,6 +856,7 @@
                                 <th scope="col">Preço médio</th>
                                 <th scope="col">Cotação</th>
                                 <th scope="col">Investido</th>
+                                <th scope="col">Proventos</th>
                                 <th scope="col">Renda mensal</th>
                             </tr>
                         </thead>
@@ -866,6 +869,7 @@
                 <div class="kpis">
                     <div class="kpi"><div class="rotulo">Cotas</div><div class="valor" id="fiiCotas">—</div><div class="detalhe" id="fiiPreco"></div></div>
                     <div class="kpi"><div class="rotulo">Investido</div><div class="valor" id="fiiInvestido">—</div><div class="detalhe" id="fiiNumero"></div></div>
+                    <div class="kpi"><div class="rotulo">Proventos recebidos</div><div class="valor" id="fiiProventos">—</div></div>
                     <div class="kpi">
                         <label class="rotulo" for="fiiAporteMensal">Aporte mensal (R$)</label>
                         <input type="number" id="fiiAporteMensal" min="0" step="50" inputmode="decimal">
@@ -874,7 +878,7 @@
                     <div class="kpi">
                         <label class="rotulo" for="fiiRendimentoCota">Rendimento por cota (R$)</label>
                         <input type="number" id="fiiRendimentoCota" min="0" step="0.01" inputmode="decimal">
-                        <div class="detalhe">quanto o fundo paga hoje, por mês</div>
+                        <div class="detalhe" id="fiiRendimentoOrigem">quanto o fundo paga hoje, por mês</div>
                     </div>
                     <div class="kpi"><div class="rotulo">Rendimento mensal</div><div class="valor" id="fiiTaxa">—</div><div class="detalhe" id="fiiGanhoEquivalente"></div></div>
                 </div>
@@ -983,7 +987,7 @@
                             <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Resultado" data-ajuda="Valorização das ações que você tem: Atual − Custo na declaração, em R$ e em %. Não inclui proventos nem lucro de vendas: o resultado completo está no cartão Resultado por ação.">Resultado</button></th>
                             <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="% do total" data-ajuda="Peso da ação na carteira de ações pelo valor de hoje (Atual, já com a valorização), não pelo que você aportou: Atual da ação ÷ soma do Atual de todas. Com um valor no campo Aporte, mostra o peso depois das compras sugeridas. Na barra, o risco do meio é a meta (partes iguais).">% do total</button></th>
                             <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Sugestão" data-ajuda="O que comprar ou vender para voltar às partes iguais. Aparece quando a diferença entre a maior e a menor chega ao gatilho de rebalanceamento, ou quando você digita um Aporte (aí só compras).">Sugestão</button></th>
-                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="SimAp" data-ajuda="Simular aporte: toque no + para ver como a tabela fica se você comprar esta ação com um valor em R$, à cotação que escolher (vem a atual). Compra só ações inteiras; o troco aparece como sobra. Atual e Resultado continuam pela cotação real. Uma simulação por vez: some na lixeira ou ao fechar a página. Os cartões de cima seguem com os valores reais.">SimAp</button></th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="SimAp" data-ajuda="Simular aporte ou venda: toque no + para ver como a tabela fica se você comprar esta ação com um valor em R$, à cotação que escolher (vem a atual). Compra só ações inteiras; o troco aparece como sobra. No − é o contrário: vende as ações inteiras que cabem no valor (no máximo as que você tem) e mostra quanto recebe, o lucro pelo preço médio e o IR do mês com essa venda (isenção de R$ 20 mil nas vendas do mês e prejuízo guardado, como na apuração). Atual e Resultado continuam pela cotação real. Uma simulação por vez: some na lixeira ou ao fechar a página. Os cartões de cima seguem com os valores reais.">SimAp</button></th>
                         </tr>
                     </thead>
                     <tbody id="corpoAcoes"></tbody>
@@ -1140,7 +1144,7 @@
                 </div>
                 <p class="texto-janela" id="textoSimAp"></p>
                 <div class="campo">
-                    <label for="valorSimAp">Aporte (R$)</label>
+                    <label for="valorSimAp" id="rotuloValorSimAp">Aporte (R$)</label>
                     <input type="number" id="valorSimAp" min="0.01" step="0.01" inputmode="decimal" required>
                 </div>
                 <div class="campo">
@@ -1272,7 +1276,8 @@
 import { simular, simularFii, fiiPorAno, hojeLocal, aporteParaMeta, primeiraData, deflator, mediasMensais, tickerCotacao, carteiraAcoes,
     analiseRebalanceamento, sugerirRebalanceamento, passosRebalanceamento, caixaRebalanceamento, comprasComAporte,
     resultadoPorAcao, apuracaoMensal, resumoAnual, anosDeclaracao, fiisPorTicker, precoMedioFii, somarFiis, resumoPeriodo,
-    carteiraBitcoin, estrategiaBitcoin, apuracaoBitcoin, resumoAnualBitcoin, anosBitcoin, vendasBitcoinNoMes, LIMITE_ISENCAO_CRIPTO } from './calculo.js?v=20';
+    carteiraBitcoin, estrategiaBitcoin, apuracaoBitcoin, resumoAnualBitcoin, anosBitcoin, vendasBitcoinNoMes, LIMITE_ISENCAO_CRIPTO,
+    rendimentoPorCotaFii, proventosFiiNoAno, simularVendaAcao } from './calculo.js?v=21';
 import * as cripto from './cripto.js?v=18';
 
 const $ = id => document.getElementById(id);
@@ -1300,7 +1305,7 @@ const pct = v => (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, m
 const dataBr = iso => iso.split('-').reverse().join('/');
 
 let config = null, keys = null, dados = null, precos = null;
-let chavePrivada = null, aportes = [], aportesFii = [], aportesAcoes = [], proventosAcoes = [], aportesBitcoin = [], ultimoResultado = null;
+let chavePrivada = null, aportes = [], aportesFii = [], aportesAcoes = [], proventosAcoes = [], proventosFii = [], aportesBitcoin = [], ultimoResultado = null;
 // ações: cotações da última busca (por ticker sem o F) e estado da busca
 let cotacoes = {}, horaCotacao = null;
 let historicos = {}; // por ticker da cotação: { atual, pontos (3 meses de pregões), dia, ano }
@@ -1370,6 +1375,8 @@ async function abrirComChave(chave, lembrada) {
                     || ![undefined, 'venda'].includes(a.operacao) || ![undefined, 'rendimento'].includes(a.origem)) throw new Error('payload');
             } else if (a.tipo === 'provento') {
                 if (!/^[A-Z][A-Z0-9]{3}\d{1,2}F?$/.test(a.ticker) || !['dividendo', 'jcp'].includes(a.provento) || !(a.valor > 0)) throw new Error('payload');
+            } else if (a.tipo === 'provento-fii') {
+                if (!/^[A-Z]{4}\d{2}$/.test(a.ticker) || !(a.valor > 0)) throw new Error('payload');
             } else if (a.tipo === 'bitcoin') {
                 if (!(a.quantidade > 0) || !isFinite(a.quantidade) || !(a.valor > 0) || ![undefined, 'venda'].includes(a.operacao)) throw new Error('payload');
             } else if (a.tipo === 'fii') {
@@ -1391,6 +1398,7 @@ async function abrirComChave(chave, lembrada) {
     aportesFii = lidos.filter(a => a.tipo === 'fii');
     aportesAcoes = lidos.filter(a => a.tipo === 'acao');
     proventosAcoes = lidos.filter(a => a.tipo === 'provento');
+    proventosFii = lidos.filter(a => a.tipo === 'provento-fii');
     aportesBitcoin = lidos.filter(a => a.tipo === 'bitcoin');
     $('avisoSimulador').hidden = falhas === 0;
     $('avisoSimulador').textContent = falhas ? `${falhas} entrada(s) do data.json não puderam ser decifradas e ficaram fora da conta.` : '';
@@ -1500,6 +1508,7 @@ $('botaoEsquecer').addEventListener('click', async () => {
     aportesFii = [];
     aportesAcoes = [];
     proventosAcoes = [];
+    proventosFii = [];
     aportesBitcoin = [];
     cotacoes = {};
     historicos = {};
@@ -2354,6 +2363,7 @@ function mostrarAcoes() {
         td.textContent = 'Nenhuma compra de ações registrada.';
         tr.appendChild(td);
         corpo.replaceChildren(tr);
+        if (simAp) corpo.appendChild(linhaVendaTotal());
         mostrarRebalanceamento(t, null);
         return;
     }
@@ -2401,6 +2411,7 @@ function mostrarAcoes() {
         celula(celulaSimAp(p));
         return tr;
     }));
+    if (simAp && !t.posicoes.some(p => p.ticker === simAp.ticker)) corpo.appendChild(linhaVendaTotal());
     mostrarRebalanceamento(t, rb);
 }
 
@@ -2751,12 +2762,32 @@ async function mostrarCotacaoBtc() {
 // está aberta. Entra como uma compra a mais (quantidade inteira × cotação
 // escolhida); Atual e Resultado seguem pela cotação real.
 // ------------------------------------------------------------------ //
-let simAp = null; // { ticker, valor, preco, quantidade, sobra }
+// A venda simulada ("−") entra como uma venda a mais, com o lucro e o IR do mês.
+let simAp = null; // { operacao: 'compra' | 'venda', ticker, valor, preco, quantidade, sobra, venda? }
 
 function carteiraTabela() {
     if (!simAp) return carteiraAcoes(aportesAcoes, cotacoes);
-    const compra = { data: '9999-12-31', ticker: simAp.ticker, quantidade: simAp.quantidade, valor: simAp.quantidade * simAp.preco };
-    return carteiraAcoes([...aportesAcoes, compra], cotacoes);
+    const op = { data: '9999-12-31', ticker: simAp.ticker, quantidade: simAp.quantidade, valor: simAp.quantidade * simAp.preco,
+        ...(simAp.operacao === 'venda' ? { operacao: 'venda' } : {}) };
+    return carteiraAcoes([...aportesAcoes, op], cotacoes);
+}
+
+// Venda simulada de todas as ações: a linha some da carteira, mas fica para mostrar a venda e a lixeira
+function linhaVendaTotal() {
+    const tr = document.createElement('tr');
+    for (const texto of [simAp.ticker, '—', '—', '0', '—', '—', '—', '—', '']) tr.appendChild(elTexto('td', texto));
+    tr.firstChild.className = 'ticker';
+    const td = document.createElement('td');
+    td.appendChild(celulaSimAp({ ticker: simAp.ticker }));
+    tr.appendChild(td);
+    return tr;
+}
+
+function linhaPequena(...conteudo) {
+    const el = document.createElement('span');
+    el.className = 'sobra';
+    el.append(...conteudo);
+    return el;
 }
 
 const ICONE_LIXEIRA = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
@@ -2770,11 +2801,19 @@ function celulaSimAp(p) {
     botao.dataset.simap = p.ticker;
     if (simAp && simAp.ticker === p.ticker) {
         const texto = document.createElement('span');
-        texto.append(`+${simAp.quantidade} × ${brl.format(simAp.preco)}`);
-        const sobra = document.createElement('span');
-        sobra.className = 'sobra';
-        sobra.textContent = `sobra ${brl.format(simAp.sobra)}`;
-        texto.appendChild(sobra);
+        if (simAp.operacao === 'venda') {
+            const v = simAp.venda;
+            texto.append(`−${simAp.quantidade} × ${brl.format(simAp.preco)}`);
+            texto.appendChild(linhaPequena(`recebe ${brl.format(v.valor)}`));
+            texto.appendChild(linhaPequena('lucro ', valorComSinal(v.lucro)));
+            texto.appendChild(linhaPequena(v.isento ? `IR: isento (vendas do mês ${brl.format(v.vendasMes)}, até R$ 20 mil)`
+                : v.imposto > 0 ? `IR: ≈ ${brl.format(v.imposto)} a mais no mês (vendas do mês ${brl.format(v.vendasMes)})`
+                : v.imposto < 0 ? `IR: o do mês cai ${brl.format(-v.imposto)} (vendas do mês ${brl.format(v.vendasMes)})`
+                : `IR: nada a mais no mês (vendas do mês ${brl.format(v.vendasMes)})`));
+        } else {
+            texto.append(`+${simAp.quantidade} × ${brl.format(simAp.preco)}`);
+            texto.appendChild(linhaPequena(`sobra ${brl.format(simAp.sobra)}`));
+        }
         botao.innerHTML = ICONE_LIXEIRA;
         botao.setAttribute('aria-label', `Remover simulação de ${p.ticker}`);
         botao.title = 'Remover simulação';
@@ -2789,17 +2828,30 @@ function celulaSimAp(p) {
         botao.textContent = '+';
         botao.setAttribute('aria-label', `Simular aporte em ${p.ticker}`);
         botao.title = 'Simular aporte';
-        botao.addEventListener('click', () => abrirSimAp(p.ticker));
-        div.appendChild(botao);
+        botao.addEventListener('click', () => abrirSimAp(p.ticker, 'compra'));
+        const menos = document.createElement('button');
+        menos.type = 'button';
+        menos.className = 'botao-atualizar';
+        menos.textContent = '−';
+        menos.setAttribute('aria-label', `Simular venda de ${p.ticker}`);
+        menos.title = 'Simular venda';
+        menos.addEventListener('click', () => abrirSimAp(p.ticker, 'venda'));
+        div.append(menos, botao);
     }
     return div;
 }
 
-let tickerSimAp = null; // ação da janela aberta
-function abrirSimAp(ticker) {
+let tickerSimAp = null, operacaoSimAp = 'compra'; // ação e operação da janela aberta
+function abrirSimAp(ticker, operacao) {
     tickerSimAp = ticker;
+    operacaoSimAp = operacao;
     const pos = carteiraAcoes(aportesAcoes, cotacoes).posicoes.find(x => x.ticker === ticker);
-    $('textoSimAp').textContent = `${ticker}: compra só ações inteiras e o troco fica como sobra. Aparece só na tabela e some na lixeira ou ao fechar a página.`;
+    const venda = operacao === 'venda';
+    $('tituloSimAp').textContent = venda ? 'Simular venda' : 'Simular aporte';
+    $('rotuloValorSimAp').textContent = venda ? 'Venda (R$)' : 'Aporte (R$)';
+    $('textoSimAp').textContent = venda
+        ? `${ticker}: vende só ações inteiras, até o valor digitado (você tem ${pos ? pos.quantidade : 0}). Mostra o lucro e o IR do mês. Aparece só na tabela e some na lixeira ou ao fechar a página.`
+        : `${ticker}: compra só ações inteiras e o troco fica como sobra. Aparece só na tabela e some na lixeira ou ao fechar a página.`;
     $('valorSimAp').value = '';
     $('precoSimAp').value = pos && pos.cotacao !== null ? pos.cotacao.toFixed(2) : '';
     $('mensagemSimAp').textContent = '';
@@ -2812,21 +2864,26 @@ $('formSimAp').addEventListener('submit', e => {
     e.preventDefault();
     const centavosValor = Math.round(Number($('valorSimAp').value) * 100);
     const centavosPreco = Math.round(Number($('precoSimAp').value) * 100);
-    const quantidade = centavosPreco > 0 ? Math.floor(centavosValor / centavosPreco) : 0;
-    const erro = !(centavosValor > 0) ? 'Digite um aporte maior que zero.'
+    const venda = operacaoSimAp === 'venda';
+    const pos = carteiraAcoes(aportesAcoes, cotacoes).posicoes.find(x => x.ticker === tickerSimAp);
+    const cabe = centavosPreco > 0 ? Math.floor(centavosValor / centavosPreco) : 0;
+    const quantidade = venda ? Math.min(cabe, pos ? pos.quantidade : 0) : cabe;
+    const erro = !(centavosValor > 0) ? (venda ? 'Digite um valor de venda maior que zero.' : 'Digite um aporte maior que zero.')
         : !(centavosPreco > 0) ? 'Digite uma cotação maior que zero.'
-        : quantidade < 1 ? 'O aporte não compra nem 1 ação a essa cotação.' : '';
+        : quantidade < 1 ? (venda ? 'O valor não vende nem 1 ação a essa cotação.' : 'O aporte não compra nem 1 ação a essa cotação.') : '';
     if (erro) {
         $('mensagemSimAp').className = 'mensagem erro';
         $('mensagemSimAp').textContent = erro;
         return;
     }
     simAp = {
+        operacao: venda ? 'venda' : 'compra',
         ticker: tickerSimAp,
         valor: centavosValor / 100,
         preco: centavosPreco / 100,
         quantidade,
         sobra: (centavosValor - quantidade * centavosPreco) / 100,
+        venda: venda ? simularVendaAcao(aportesAcoes, { data: hojeLocal(), ticker: tickerSimAp, quantidade, preco: centavosPreco / 100 }) : null,
     };
     $('janelaSimAp').close();
     mostrarAcoes();
@@ -2901,16 +2958,27 @@ function tituloFicha(forte, resto) {
     return p;
 }
 
-// Lista por ação com linha de total (dividendos, JCP)
-function listaComTotal(soma, vazio) {
+// Lista por ação (ou FII) com linha de total (dividendos, JCP, rendimentos de FII)
+function listaComTotal(soma, vazio, rotulo = 'Ação') {
     if (!soma.lista.length) return elTexto('p', vazio);
-    return tabelaIr(['Ação', 'Valor'], [
+    return tabelaIr([rotulo, 'Valor'], [
         ...soma.lista.map(x => linhaTabela([[x.ticker, 'ticker'], [brl.format(x.valor)]])),
         linhaTabela([['Total'], [brl.format(soma.total)]], 'total'),
     ]);
 }
 
+// Rendimentos de FII recebidos em cada ano (proventos sincronizados do Notion)
+function mostrarDeclaracaoFii() {
+    const anos = [...new Set(proventosFii.map(p => Number(p.data.slice(0, 4))))].sort((a, b) => b - a);
+    $('declaracaoFii').replaceChildren(...(!anos.length ? [elTexto('p', 'Nenhum provento de FII registrado.')]
+        : anos.flatMap(ano => [
+            tituloFicha(`Rendimentos Isentos de ${ano}`, ` (declaração de ${ano + 1}): recebido de cada FII`),
+            listaComTotal(proventosFiiNoAno(proventosFii, ano), 'Nenhum provento no ano.', 'FII'),
+        ])));
+}
+
 function mostrarDeclaracao(temAcoes) {
+    mostrarDeclaracaoFii();
     if (!temAcoes) {
         $('darfAcoes').replaceChildren(elTexto('p', 'Sem ações registradas.'));
         $('declaracaoAcoes').replaceChildren(elTexto('p', 'Sem ações registradas.'));
@@ -3276,7 +3344,14 @@ for (const [id, chave] of [['aporteMensal', CHAVE_APORTE], ['metaReal', CHAVE_ME
         if (!valido) return;
         const onde = id.startsWith('fii') ? chaveFii(fiiSelecionado, chave) : chave;
         if (id.startsWith('fii') && !fiiSelecionado) return;
-        try { localStorage.setItem(onde, String(v)); } catch { /* sem storage */ }
+        try {
+            localStorage.setItem(onde, String(v));
+            // o digitado vale até chegar um provento de um mês mais novo que o de agora
+            if (id === 'fiiRendimentoCota') {
+                const auto = rendimentoPorCotaFii(aportesFii, proventosFii, fiiSelecionado);
+                localStorage.setItem(chaveFii(fiiSelecionado, 'rendimentoBase'), auto ? auto.mes : '');
+            }
+        } catch { /* sem storage */ }
         recalcular();
     });
 }
@@ -3306,8 +3381,23 @@ function mostrarMeta(r) {
         : `com ${aporteAtual}: falta ${brlCompacto.format(-diferenca)}`;
 }
 
-// Valor salvo de um campo de um FII (aporteMensal ou rendimentoPorCota)
+// Valor salvo de um campo de um FII (aporteMensal ou rendimentoPorCota).
+// Rendimento por cota: vem do último provento sincronizado (÷ cotas do fim do mês
+// anterior). O que você digitar vale até chegar um provento de um mês mais novo.
+function origemRendimentoFii(ticker) {
+    const auto = rendimentoPorCotaFii(aportesFii, proventosFii, ticker);
+    let digitado = null, base = null;
+    try {
+        const texto = localStorage.getItem(chaveFii(ticker, 'rendimentoPorCota'));
+        if (texto !== null && Number(texto) >= 0) digitado = Number(texto);
+        base = localStorage.getItem(chaveFii(ticker, 'rendimentoBase'));
+    } catch { /* sem storage */ }
+    if (auto && !(digitado !== null && base === auto.mes)) return { valor: auto.valor, auto };
+    return { valor: digitado ?? 0, digitado: digitado !== null, auto };
+}
+
 function lerFii(ticker, campo) {
+    if (campo === 'rendimentoPorCota') return origemRendimentoFii(ticker).valor;
     try {
         const texto = localStorage.getItem(chaveFii(ticker, campo));
         if (texto !== null && Number(texto) >= 0) return Number(texto);
@@ -3335,6 +3425,11 @@ function selecionarFii(ticker) {
     recalcular();
 }
 
+// Total de proventos recebidos de um FII
+function proventosDoFii(ticker) {
+    return proventosFii.filter(p => p.ticker === ticker).reduce((s, p) => s + p.valor, 0);
+}
+
 // Tabela com todos os FIIs; tocar numa linha mostra os detalhes dela
 function mostrarTabelaFiis(fiis) {
     ultimosFiis = fiis;
@@ -3352,6 +3447,7 @@ function mostrarTabelaFiis(fiis) {
         const cotacao = cotacoes[f.ticker];
         for (const v of [f.r.cotasHoje.toLocaleString('pt-BR'), brl.format(precoMedioFii(f.aportes)),
             typeof cotacao === 'number' ? brl.format(cotacao) : '—', brl.format(f.r.investido),
+            brl.format(proventosDoFii(f.ticker)),
             brl.format(f.r.cotasHoje * lerFii(f.ticker, 'rendimentoPorCota'))]) {
             const c = document.createElement('td');
             c.textContent = v;
@@ -3373,6 +3469,7 @@ function mostrarFii(fiis, fsel, dataFinal, fmt) {
     $('fiiCotas').textContent = rf.cotasHoje.toLocaleString('pt-BR');
     $('fiiPreco').textContent = `a ${brl.format(rf.preco)} (última compra)`;
     $('fiiInvestido').textContent = brl.format(rf.investido);
+    $('fiiProventos').textContent = brl.format(proventosDoFii(fsel.ticker));
     const compras = fsel.aportes.filter(a => a.origem !== 'rendimento').length;
     $('fiiNumero').textContent = `${compras} aporte${compras === 1 ? '' : 's'}`
         + (rf.reinvestido > 0 ? ` · + ${brl.format(rf.reinvestido)} de rendimentos reinvestidos` : '');
@@ -3492,7 +3589,10 @@ function mostrarHoje() {
     }
     mostrarRendimento([
         { nome: 'Tesouro IPCA+ 2050', cor: 'var(--cor-ipca)', aportado: ipcaAportado, hoje: ipcaHoje, ganho: ipcaHoje - ipcaAportado },
-        { nome: nomeFii, cor: 'var(--cor-fii)', aportado: fiiAportado, hoje: fiiHoje, ganho: fiisSemCotacao.length ? null : fiiHoje - fiiAportado },
+        // FIIs: valor de hoje + proventos − tudo o que foi pago pelas cotas (compra com rendimento
+        // entra no pago, porque o provento que pagou por ela já está somado)
+        { nome: nomeFii, cor: 'var(--cor-fii)', aportado: fiiAportado, hoje: fiiHoje,
+            ganho: fiisSemCotacao.length ? null : fiiHoje + proventosFii.reduce((s, p) => s + p.valor, 0) - aportesFii.reduce((s, a) => s + a.cotas * a.preco, 0) },
         { nome: 'Ações', cor: 'var(--cor-acoes)', aportado: aportesAcoes.length ? acoesAportado : 0, hoje: acoesHoje, ganho: resultadoTotalAcoes() },
         { nome: 'Bitcoin', cor: 'var(--cor-bitcoin)', aportado: btcAportado, hoje: btcHoje, ganho: btcHoje === null ? null : btcHoje - btcAportado },
     ]);
@@ -3512,7 +3612,7 @@ function mostrarHoje() {
         `Estimativa do que você receberia resgatando tudo hoje.`,
         `Na lista acima: o valor de hoje de cada investimento e, à direita, quanto ele rendeu desde o primeiro aporte, em % do dinheiro do seu bolso. A ordem vai de quem rende mais para quem rende menos. Tesouro IPCA+, FIIs e ações começaram na mesma semana e recebem aportes todo mês, então a comparação entre eles é justa. O bitcoin só recebe compras nas oportunidades, então o rendimento dele depende muito de quando foi comprado.`,
         `Rendimento do Tesouro IPCA+: (valor de hoje − aportado) ÷ aportado.`,
-        `Rendimento dos ${nomeFii}: (cotas × cotação atual − investido) ÷ investido. Sem a cotação de algum FII, o rendimento fica em —.`,
+        `Rendimento dos ${nomeFii}: (cotas × cotação atual + proventos recebidos − tudo o que foi pago pelas cotas) ÷ investido. Compras feitas com rendimento entram no que foi pago, porque o provento que pagou por elas já está somado. Sem a cotação de algum FII, o rendimento fica em —.`,
         `Rendimento das ações: (lucro das vendas + proventos + valorização) ÷ aportado (compras − vendas). É o Resultado total da aba Ações.`,
         `Rendimento do bitcoin: (valor de hoje + vendas − compras) ÷ (compras − vendas).`,
         `FIIs, ações e bitcoin aparecem sem descontar IR, que só existiria se você vendesse.`,
@@ -3566,6 +3666,13 @@ function recalcular() {
         $('fiiAporteMensal').dataset.ticker = fsel.ticker;
         $('fiiAporteMensal').classList.remove('invalido');
         $('fiiRendimentoCota').classList.remove('invalido');
+    }
+    if (fsel) {
+        const o = origemRendimentoFii(fsel.ticker);
+        const [ano, mes] = o.auto ? o.auto.mes.split('-') : [];
+        $('fiiRendimentoOrigem').textContent = !o.auto ? 'quanto o fundo paga hoje, por mês'
+            : o.digitado ? `digitado por você; volta ao provento quando chegar um mais novo que ${mes}/${ano}`
+            : `provento de ${mes}/${ano} ÷ ${o.auto.cotas} cotas`;
     }
     const rf = somarFiis(fiis.map(f => f.r));
 

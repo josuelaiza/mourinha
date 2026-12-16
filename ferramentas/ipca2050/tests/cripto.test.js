@@ -280,6 +280,38 @@ test('sincronização de proventos: dividendo e JCP cifrados com o ticker da pá
     }
 });
 
+test('sincronização de proventos de FII: banco "TICKER proventos" na página FII', async () => {
+    const pasta = mkdtempSync(join(tmpdir(), 'ipca2050-teste-'));
+    try {
+        const keys = await gerarChaves(SENHA_FICTICIA);
+        const { gravar, rodar, dados } = ambienteSync(pasta, keys);
+        const rendimento = (id, data, valor) => ({ id, properties: { Data: titulo(data), 'Valor líquido': num(valor) } });
+        gravar({ ipca: [], acoes: [acao('ABCD4F', [])], fii: [
+            { titulo: 'WXYZ11', paginas: [paginaFii('c0000000-0000-4000-8000-000000000000', '16/02/2031', 3, 29.61)] },
+            { titulo: 'wxyz11 proventos', paginas: [
+                rendimento('c1111111-1111-4111-8111-111111111111', '14/03/2031', 0.27),
+                rendimento('c2222222-2222-4222-8222-222222222222', '14/04/2031', 0), // valor zero: ignorada
+            ] },
+        ] });
+        const saida = rodar();
+        assert.match(saida, /^2 aporte\(s\) novo\(s\).*1 linha\(s\) ignorada\(s\)/);
+        assert.ok(!/0[.,]27|WXYZ/i.test(saida), 'valor ou ticker na saída');
+        const d = dados();
+        assert.ok(!/WXYZ|provento|0\.27/i.test(foraDaCifra(d)), 'provento em claro no data.json');
+        const chave = await abrirChavePrivada(keys, SENHA_FICTICIA);
+        assert.deepEqual(await decifrarEntrada(chave, d.entries[1]), { tipo: 'provento-fii', data: '2031-03-14', ticker: 'WXYZ11', valor: 0.27 });
+        // sem a linha incompleta, o banco de proventos não conta como nome fora do padrão: a profunda roda
+        gravar({ ipca: [], acoes: [acao('ABCD4F', [])], fii: [
+            { titulo: 'WXYZ11', paginas: [paginaFii('c0000000-0000-4000-8000-000000000000', '16/02/2031', 3, 29.61)] },
+            { titulo: 'WXYZ11 proventos', paginas: [rendimento('c1111111-1111-4111-8111-111111111111', '14/03/2031', 0.27)] },
+        ] });
+        rodar('--profunda');
+        assert.equal(dados().entries.length, 2);
+    } finally {
+        rmSync(pasta, { recursive: true, force: true });
+    }
+});
+
 test('sincronização: nome fora do padrão é ignorado e banco desconhecido é contado', async () => {
     const pasta = mkdtempSync(join(tmpdir(), 'ipca2050-teste-'));
     try {

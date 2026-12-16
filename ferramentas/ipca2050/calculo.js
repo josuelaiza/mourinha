@@ -366,6 +366,26 @@ export function apuracaoMensal(aportes) {
     });
 }
 
+// Venda simulada de uma ação (nada é gravado): quanto recebe, o lucro pelo custo médio
+// e o IR do mês com ela. imposto = quanto o IR do mês aumenta por causa desta venda
+// (já com isenção de R$ 20 mil e prejuízo guardado, como na apuração).
+// venda = { data, ticker, quantidade, preco }
+export function simularVendaAcao(aportes, { data, ticker, quantidade, preco }) {
+    const pos = percorrerAcoes(aportes, data).porTicker.get(ticker) || { quantidade: 0, investido: 0 };
+    const vendida = Math.min(quantidade, pos.quantidade);
+    const valor = centavos(vendida * preco);
+    const custo = pos.quantidade > 0 ? pos.investido * (vendida / pos.quantidade) : 0;
+    const mes = data.slice(0, 7);
+    const doMes = lista => lista.find(m => m.mes === mes) || { vendas: 0, imposto: 0, isento: true };
+    const antes = doMes(apuracaoMensal(aportes));
+    const depois = doMes(apuracaoMensal([...aportes, { data, ticker, quantidade: vendida, valor, operacao: 'venda' }]));
+    return {
+        quantidade: vendida, valor, lucro: centavos(valor - custo),
+        vendasMes: depois.vendas, isento: depois.isento,
+        imposto: centavos(depois.imposto - antes.imposto),
+    };
+}
+
 // Anos com alguma operação ou provento, do mais recente para o mais antigo
 export function anosDeclaracao(aportes, proventos) {
     return [...new Set([...aportes, ...proventos].map(a => Number(a.data.slice(0, 4))))].sort((a, b) => b - a);
@@ -820,6 +840,28 @@ export function fiisPorTicker(aportes) {
 export function precoMedioFii(aportes) {
     const cotas = aportes.reduce((s, a) => s + a.cotas, 0);
     return cotas ? aportes.reduce((s, a) => s + a.cotas * a.preco, 0) / cotas : 0;
+}
+
+// Proventos de FII: [{ data, ticker, valor }] (valor líquido recebido, isento de IR).
+// Rendimento por cota do último mês com provento de um FII: total recebido no mês ÷
+// cotas que você tinha no fim do mês anterior (a data-com da maioria dos FIIs é o
+// último dia útil do mês, e o pagamento sai no mês seguinte).
+// Devolve { valor, mes, cotas } ou null (sem provento, ou sem cotas naquela data).
+export function rendimentoPorCotaFii(aportes, proventos, ticker) {
+    const meses = proventos.filter(p => p.ticker === ticker).map(p => p.data.slice(0, 7)).sort();
+    if (!meses.length) return null;
+    const mes = meses.at(-1);
+    const recebido = proventos.filter(p => p.ticker === ticker && p.data.startsWith(mes)).reduce((s, p) => s + p.valor, 0);
+    const cotas = aportes.filter(a => (a.ticker || 'FII') === ticker && a.data < `${mes}-01`).reduce((s, a) => s + a.cotas, 0);
+    return cotas > 0 ? { valor: Math.round(recebido / cotas * 1e6) / 1e6, mes, cotas } : null;
+}
+
+// Proventos de FII recebidos num ano, por FII (para Rendimentos Isentos da declaração)
+export function proventosFiiNoAno(proventos, ano) {
+    const m = new Map();
+    for (const p of proventos) if (p.data.startsWith(`${ano}-`)) m.set(p.ticker, (m.get(p.ticker) || 0) + p.valor);
+    const lista = [...m].map(([ticker, valor]) => ({ ticker, valor: centavos(valor) })).sort((a, b) => a.ticker.localeCompare(b.ticker));
+    return { lista, total: centavos(lista.reduce((s, x) => s + x.valor, 0)) };
 }
 
 // Soma dos resultados de simularFii de cada FII (os que não são nulos)

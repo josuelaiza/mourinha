@@ -1047,6 +1047,7 @@
         </section>
 
         <section id="painelBitcoin" role="tabpanel" aria-labelledby="abaBitcoin" hidden>
+            <div class="alerta" id="avisoSimBtc" role="status" hidden></div>
             <!-- O que fazer agora, pela estratégia -->
             <div class="cartao">
                 <div class="cabecalho">
@@ -1128,6 +1129,7 @@
                             <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Custo na declaração" data-ajuda="Quantidade × preço médio. É o valor que vai em Bens e Direitos na declaração.">Custo na declaração</button></th>
                             <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Atual" data-ajuda="Quanto os seus bitcoins valem hoje: quantidade × cotação.">Atual</button></th>
                             <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="Resultado" data-ajuda="Valorização dos bitcoins que você tem: Atual − Custo na declaração, em R$ e em %. Não inclui o lucro das vendas.">Resultado</button></th>
+                            <th scope="col"><button type="button" class="coluna-ajuda" aria-expanded="false" aria-controls="ajudaColuna" data-titulo="SimAp" data-ajuda="Simular aporte: toque no + para ver como ficam o preço médio, a quantidade e o custo se você comprar bitcoin com um valor em R$, à cotação que você digitar (a do app). Quantidade = valor ÷ cotação. A simulação entra também nos gatilhos, no teto de 10% e no sinal; o Patrimônio do teto cresce com o valor de mercado dos bitcoins simulados. Os cartões de Aportado e Valor atual, os impostos e o Panorama seguem com os valores reais. Some na lixeira ou ao fechar a página.">SimAp</button></th>
                         </tr>
                     </thead>
                     <tbody id="corpoBtc"></tbody>
@@ -1137,6 +1139,27 @@
         </section>
 
         <!-- Token da brapi.dev, para as cotações (janela) -->
+        <dialog id="janelaSimBtc" aria-labelledby="tituloSimBtc">
+            <form id="formSimBtc" method="dialog" novalidate>
+                <div class="cabecalho">
+                    <h2 id="tituloSimBtc">Simular aporte em bitcoin</h2>
+                </div>
+                <p class="texto-janela" id="textoSimBtc"></p>
+                <div class="campo">
+                    <label for="valorSimBtc">Aporte (R$)</label>
+                    <input type="number" id="valorSimBtc" min="0.01" step="0.01" inputmode="decimal" required>
+                </div>
+                <div class="campo">
+                    <label for="precoSimBtc">Cotação de 1 BTC (R$)</label>
+                    <input type="number" id="precoSimBtc" min="0.01" step="0.01" inputmode="decimal" required>
+                </div>
+                <div class="mensagem" id="mensagemSimBtc" role="status"></div>
+                <div class="botoes-janela">
+                    <button type="button" class="botao secundario" id="cancelarSimBtc">Cancelar</button>
+                    <button type="submit" class="botao">Aplicar</button>
+                </div>
+            </form>
+        </dialog>
         <dialog id="janelaSimAp" aria-labelledby="tituloSimAp">
             <form id="formSimAp" method="dialog" novalidate>
                 <div class="cabecalho">
@@ -1516,6 +1539,7 @@ $('botaoEsquecer').addEventListener('click', async () => {
     estadoBitcoin = 'nada';
     historicoBtc = {};
     ultimaEstrategia = null;
+    simBtc = null;
     if ($('janelaCotacao').open) $('janelaCotacao').close();
     modoTeste = null;
     simAp = null;
@@ -2424,6 +2448,7 @@ let bitcoin = null;          // { preco (R$), precoUsd, maximaUsd, maximaData, h
 let estadoBitcoin = 'nada';  // nada | buscando | ok | erro
 let historicoBtc = {};       // por período do gráfico: { pontos, inicio }
 let ultimaEstrategia = null; // a última estrategiaBitcoin(), para as linhas do gráfico
+let simBtc = null;           // aporte simulado: { valor, preco, quantidade }; só enquanto a página está aberta
 const btcQtd = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 8, maximumFractionDigits: 8 });
 const usd = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 const pctSinal = v => `${v >= 0 ? '+' : '−'}${pct(Math.abs(v))}`;
@@ -2456,7 +2481,7 @@ $('atualizarBtc').addEventListener('click', buscarBitcoin);
 
 // Chamada pelo Hoje do Panorama, que já tem o patrimônio de hoje (null: falta cotação)
 function mostrarBitcoin(patrimonio, acoesPeloAportado = false) {
-    const c = carteiraBitcoin(aportesBitcoin, bitcoin ? bitcoin.preco : null);
+    let c = carteiraBitcoin(aportesBitcoin, bitcoin ? bitcoin.preco : null);
     const tem = aportesBitcoin.length > 0, temBtc = c.quantidade > 0;
     $('btcAportado').textContent = tem ? brl.format(c.liquido) : '—';
     $('btcCusto').textContent = tem ? `Custo na declaração: ${brl.format(c.investido)}` : '';
@@ -2473,9 +2498,20 @@ function mostrarBitcoin(patrimonio, acoesPeloAportado = false) {
     $('linhaCotacaoBtc').classList.toggle('erro', estadoBitcoin === 'erro');
     $('atualizarBtc').disabled = estadoBitcoin === 'buscando';
 
+    // tabela e estratégia: com o aporte simulado, se houver (os cartões acima ficam com os valores reais)
+    const real = c;
+    if (simBtc) c = carteiraBitcoin([...aportesBitcoin, { data: '9999-12-31', quantidade: simBtc.quantidade, valor: simBtc.valor }], bitcoin ? bitcoin.preco : null);
+    const comSim = simBtc && patrimonio !== null && bitcoin ? patrimonio + simBtc.quantidade * bitcoin.preco : patrimonio;
+    $('avisoSimBtc').hidden = !simBtc;
+    $('avisoSimBtc').textContent = simBtc
+        ? `Simulação ligada: aporte fictício de ${brl.format(simBtc.valor)} a ${brl.format(simBtc.preco)} por BTC (${btcQtd.format(simBtc.quantidade)} BTC). `
+            + `Preço médio: ${real.quantidade > 0 ? brl.format(real.precoMedio) : '—'} → ${brl.format(c.precoMedio)}. A tabela, os gatilhos, o teto e o sinal incluem esse aporte; desligue na lixeira da tabela.`
+        : '';
+
     // tabela: sempre uma linha, para o ícone do gráfico aparecer mesmo sem bitcoin
     let resultado = '—';
-    if (temBtc && c.lucro !== null) {
+    const temLinha = c.quantidade > 0;
+    if (temLinha && c.lucro !== null) {
         resultado = document.createElement('span');
         const pctEl = document.createElement('span');
         pctEl.className = 'pct-lucro variacao ' + (c.lucro >= 0 ? 'ganho' : 'perda');
@@ -2484,17 +2520,18 @@ function mostrarBitcoin(patrimonio, acoesPeloAportado = false) {
     }
     const linha = linhaTabela([
         ['Bitcoin', 'ticker'],
-        [temBtc ? brl.format(c.precoMedio) : '—'],
+        [temLinha ? brl.format(c.precoMedio) : '—'],
         [bitcoin ? brl.format(bitcoin.preco) : '—'],
         [btcQtd.format(c.quantidade)],
         [brl.format(c.investido)],
-        [temBtc && c.atual !== null ? brl.format(c.atual) : '—', 'destaque'],
+        [c.quantidade > 0 && c.atual !== null ? brl.format(c.atual) : '—', 'destaque'],
         [resultado],
+        [celulaSimBtc()],
     ]);
     if (bitcoin) linha.firstChild.append(botaoGraficoBtc());
     $('corpoBtc').replaceChildren(linha);
 
-    mostrarEstrategia(c, patrimonio, acoesPeloAportado);
+    mostrarEstrategia(c, comSim, acoesPeloAportado);
     mostrarImpostosBitcoin();
 }
 
@@ -2639,6 +2676,64 @@ function mostrarEstrategia(c, patrimonio, acoesPeloAportado = false) {
         if (acoesPeloAportado) teto.append(paragrafo('Sem a cotação de alguma ação: as ações entram no patrimônio pelo aportado (compras − vendas), sem valorização.'));
     }
 }
+
+// SimAp do bitcoin: botão + (abre a janela) ou o aporte simulado com a lixeira
+function celulaSimBtc() {
+    const div = document.createElement('div');
+    div.className = 'simap';
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'botao-atualizar';
+    botao.id = 'botaoSimBtc';
+    if (simBtc) {
+        const texto = document.createElement('span');
+        texto.append(`+${btcQtd.format(simBtc.quantidade)} BTC`);
+        const linha = document.createElement('span');
+        linha.className = 'sobra';
+        linha.textContent = `${brl.format(simBtc.valor)} a ${brl.format(simBtc.preco)}`;
+        texto.appendChild(linha);
+        botao.innerHTML = ICONE_LIXEIRA;
+        botao.setAttribute('aria-label', 'Remover simulação do bitcoin');
+        botao.title = 'Remover simulação';
+        botao.addEventListener('click', () => { simBtc = null; mostrarHoje(); $('botaoSimBtc').focus(); });
+        div.append(texto, botao);
+    } else {
+        botao.textContent = '+';
+        botao.setAttribute('aria-label', 'Simular aporte em bitcoin');
+        botao.title = 'Simular aporte';
+        botao.addEventListener('click', abrirSimBtc);
+        div.appendChild(botao);
+    }
+    return div;
+}
+
+function abrirSimBtc() {
+    $('textoSimBtc').textContent = 'Digite o valor e a cotação de 1 BTC (a que o app mostra). Quantidade = valor ÷ cotação.'
+        + (bitcoin ? ` Cotação de mercado agora: ${brl.format(bitcoin.preco)}.` : '')
+        + ' Entra na tabela, nos gatilhos, no teto e no sinal, e some na lixeira ou ao fechar a página.';
+    $('valorSimBtc').value = '';
+    $('precoSimBtc').value = '';
+    $('mensagemSimBtc').textContent = '';
+    $('mensagemSimBtc').className = 'mensagem';
+    $('janelaSimBtc').showModal();
+    $('valorSimBtc').focus();
+}
+$('cancelarSimBtc').addEventListener('click', () => $('janelaSimBtc').close());
+$('formSimBtc').addEventListener('submit', e => {
+    e.preventDefault();
+    const valor = Math.round(Number($('valorSimBtc').value) * 100) / 100;
+    const preco = Math.round(Number($('precoSimBtc').value) * 100) / 100;
+    const erro = !(valor > 0) ? 'Digite um aporte maior que zero.' : !(preco > 0) ? 'Digite uma cotação maior que zero.' : '';
+    if (erro) {
+        $('mensagemSimBtc').className = 'mensagem erro';
+        $('mensagemSimBtc').textContent = erro;
+        return;
+    }
+    simBtc = { valor, preco, quantidade: Math.floor(valor / preco * 1e8) / 1e8 }; // até 8 casas (satoshi)
+    $('janelaSimBtc').close();
+    mostrarHoje();
+    $('botaoSimBtc').focus();
+});
 
 function mostrarImpostosBitcoin() {
     if (!aportesBitcoin.length) {
